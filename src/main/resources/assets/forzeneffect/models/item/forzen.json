@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "forzeneffect:item/forzen_liquid",
+    "layer1": "forzeneffect:item/forzen"
+  }
+}

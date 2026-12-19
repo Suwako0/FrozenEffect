@@ -1,0 +1,11 @@
+{
+  "effect.forzeneffect.forzen": "Eingefroren",
+  "enchantment.forzeneffect.forzen": "Frostbindung",
+  "enchantment.forzeneffect.frost_protection": "Frostschutz",
+  "item.minecraft.potion.effect.forzen": "Trank des Einfrierens",
+  "item.minecraft.splash_potion.effect.forzen": "Wurftrank des Einfrierens",
+  "item.minecraft.lingering_potion.effect.forzen": "Verweiltrank des Einfrierens",
+  "item.minecraft.tipped_arrow.effect.forzen": "Pfeil des Einfrierens",
+  "commands.forzeneffect.changed": "Gefrierstatus von %s Entitäten geändert",
+  "itemGroup.forzeneffect": "Eingefroren"
+}

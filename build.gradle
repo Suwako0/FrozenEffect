@@ -1,0 +1,24 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.144'
+}
+group = 'com.suwako.forzeneffect'
+version = mod_version
+base { archivesName = "ForzenEffect-${minecraft_version}" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo sourceSets.test
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+    }
+    mods { forzeneffect { sourceSet sourceSets.main } }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+// FreezeTests and CheckClient run through NeoForge's GameTest and data launch targets.
+tasks.named('test') { failOnNoDiscoveredTests = false }
+processResources {
+    inputs.property 'mod_version', mod_version
+    filesMatching('META-INF/neoforge.mods.toml') { expand(mod_version: mod_version) }
+}

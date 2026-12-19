@@ -1,0 +1,11 @@
+{
+  "effect.forzeneffect.forzen": "凍結",
+  "enchantment.forzeneffect.forzen": "凍結",
+  "enchantment.forzeneffect.frost_protection": "冰凍保護",
+  "item.minecraft.potion.effect.forzen": "凍結藥水",
+  "item.minecraft.splash_potion.effect.forzen": "飛濺凍結藥水",
+  "item.minecraft.lingering_potion.effect.forzen": "滯留凍結藥水",
+  "item.minecraft.tipped_arrow.effect.forzen": "凍結之箭",
+  "commands.forzeneffect.changed": "已改變 %s 個實體的凍結狀態",
+  "itemGroup.forzeneffect": "凍結"
+}

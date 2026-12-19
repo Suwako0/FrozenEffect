@@ -1,0 +1,11 @@
+{
+  "effect.forzeneffect.forzen": "Congelado",
+  "enchantment.forzeneffect.forzen": "Atadura de escarcha",
+  "enchantment.forzeneffect.frost_protection": "Protección contra la escarcha",
+  "item.minecraft.potion.effect.forzen": "Poción de congelación",
+  "item.minecraft.splash_potion.effect.forzen": "Poción de congelación arrojadiza",
+  "item.minecraft.lingering_potion.effect.forzen": "Poción de congelación persistente",
+  "item.minecraft.tipped_arrow.effect.forzen": "Flecha de congelación",
+  "commands.forzeneffect.changed": "Estado de congelación cambiado para %s entidades",
+  "itemGroup.forzeneffect": "Congelado"
+}
