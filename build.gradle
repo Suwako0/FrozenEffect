@@ -14,9 +14,9 @@ apply plugin: 'java-library'
 apply plugin: 'net.minecraftforge.gradle'
 apply plugin: 'org.spongepowered.mixin'
 
-group = 'com.suwako.forzeneffect'
+group = 'com.suwako.frozeneffect'
 version = mod_version
-base { archivesName = "ForzenEffect-${minecraft_version}" }
+base { archivesName = "FrozenEffect-${minecraft_version}" }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 repositories {
@@ -29,24 +29,24 @@ minecraft {
     runs {
         configureEach {
             workingDirectory project.file("run/${minecraft_version}/${name}")
-            mods { forzeneffect { source sourceSets.main } }
+            mods { frozeneffect { source sourceSets.main } }
         }
         client {}
         server { args '--nogui' }
         gameTestServer {
             // The test template is minecraft:igloo/top.
-            property 'forge.enabledGameTestNamespaces', 'minecraft,forzeneffect'
-            mods { forzeneffect { source sourceSets.test } }
+            property 'forge.enabledGameTestNamespaces', 'minecraft,frozeneffect'
+            mods { frozeneffect { source sourceSets.test } }
         }
         data {
-            args '--mod', 'forzeneffect', '--all', '--output', file('build/generated/data').absolutePath
-            mods { forzeneffect { source sourceSets.test } }
+            args '--mod', 'frozeneffect', '--all', '--output', file('build/generated/data').absolutePath
+            mods { frozeneffect { source sourceSets.test } }
         }
     }
 }
 mixin {
-    add sourceSets.main, 'forzeneffect.refmap.json'
-    config 'forzeneffect.mixins.json'
+    add sourceSets.main, 'frozeneffect.refmap.json'
+    config 'frozeneffect.mixins.json'
 }
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
@@ -58,6 +58,6 @@ processResources {
     filesMatching('META-INF/mods.toml') { expand(mod_version: mod_version) }
 }
 jar {
-    manifest.attributes('MixinConfigs': 'forzeneffect.mixins.json')
+    manifest.attributes('MixinConfigs': 'frozeneffect.mixins.json')
     finalizedBy 'reobfJar'
 }

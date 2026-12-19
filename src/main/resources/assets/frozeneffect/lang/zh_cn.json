@@ -1,0 +1,11 @@
+{
+  "effect.frozeneffect.frozen": "冻结",
+  "enchantment.frozeneffect.frozen": "冻结",
+  "enchantment.frozeneffect.frost_protection": "冰冻保护",
+  "item.minecraft.potion.effect.frozen": "冻结药水",
+  "item.minecraft.splash_potion.effect.frozen": "喷溅型冻结药水",
+  "item.minecraft.lingering_potion.effect.frozen": "滞留型冻结药水",
+  "item.minecraft.tipped_arrow.effect.frozen": "冻结之箭",
+  "commands.frozeneffect.changed": "已改变 %s 个实体的冻结状态",
+  "itemGroup.frozeneffect": "冻结"
+}

@@ -1,0 +1,11 @@
+{
+  "effect.frozeneffect.frozen": "凍結",
+  "enchantment.frozeneffect.frozen": "凍結",
+  "enchantment.frozeneffect.frost_protection": "凍結耐性",
+  "item.minecraft.potion.effect.frozen": "凍結のポーション",
+  "item.minecraft.splash_potion.effect.frozen": "凍結のスプラッシュポーション",
+  "item.minecraft.lingering_potion.effect.frozen": "凍結の残留ポーション",
+  "item.minecraft.tipped_arrow.effect.frozen": "凍結の矢",
+  "commands.frozeneffect.changed": "%s 体のエンティティの凍結状態を変更しました",
+  "itemGroup.frozeneffect": "凍結"
+}
