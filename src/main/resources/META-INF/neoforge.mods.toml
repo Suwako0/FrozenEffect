@@ -12,7 +12,7 @@ config="forzeneffect.mixins.json"
 [[dependencies.forzeneffect]]
 modId="neoforge"
 type="required"
-versionRange="[21.1.249,)"
+versionRange="[21.1.248,)"
 side="BOTH"
 [[dependencies.forzeneffect]]
 modId="minecraft"
