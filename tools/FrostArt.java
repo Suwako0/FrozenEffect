@@ -6,7 +6,7 @@ import javax.imageio.ImageIO;
 
 class FrostArt {
     static void save(BufferedImage im, String path) throws Exception {
-        File f = new File("src/main/resources/assets/forzeneffect/textures/"+path+".png");
+        File f = new File("src/main/resources/assets/frozeneffect/textures/"+path+".png");
         f.getParentFile().mkdirs();
         ImageIO.write(im,"png",f);
     }
@@ -158,6 +158,6 @@ class FrostArt {
         flake(g,16,16,10,255);
         g.setColor(Color.WHITE);
         g.fillRect(4,5,2,8);g.fillRect(1,8,8,2);g.fillRect(26,20,2,6);g.fillRect(24,22,6,2);
-        save(im,"mob_effect/forzen");
+        save(im,"mob_effect/frozen");
     }
 }

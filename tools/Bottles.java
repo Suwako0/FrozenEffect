@@ -96,7 +96,7 @@ class Bottles {
         g.fillRect(0, 0, 576, 192);
         int x = 0;
         for (String prefix : new String[]{"", "splash_", "lingering_"}) {
-            var icon = bottle(prefix + "forzen", prefix + "potion");
+            var icon = bottle(prefix + "frozen", prefix + "potion");
             g.drawImage(icon, x, 0, 192, 192, null);
             x += 192;
         }
