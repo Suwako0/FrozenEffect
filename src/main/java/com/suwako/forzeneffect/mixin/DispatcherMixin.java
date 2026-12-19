@@ -19,7 +19,7 @@ abstract class DispatcherMixin {
         if (Freeze.active(entity)) {
             // Apply the same rigid transform to the snapshot, ice and icicles, never the hitbox.
             double t = (entity.tickCount + partial) * 2.26 + entity.getId() * .73;
-            double amplitude = Math.clamp(entity.getBbHeight() * .006, .004, .034);
+            double amplitude = net.minecraft.util.Mth.clamp(entity.getBbHeight() * .006, .004, .034);
             poses.pushPose();
             try {
                 poses.translate(amplitude * Math.sin(t), amplitude * .38 * Math.cos(t * 1.53),

@@ -2,9 +2,11 @@
   "required": true,
   "minVersion": "0.8.5",
   "package": "com.suwako.forzeneffect.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "forzeneffect.refmap.json",
   "mixins": [
     "EntityMixin",
+    "ServerTickMixin",
     "LivingMixin",
     "DragonMixin",
     "SplashMixin",
@@ -12,6 +14,7 @@
   ],
   "client": [
     "DispatcherMixin",
+    "ClientTickMixin",
     "ControlsMixin",
     "HandsMixin",
     "PlayerHandMixin",
@@ -21,4 +24,3 @@
     "defaultRequire": 1
   }
 }
-

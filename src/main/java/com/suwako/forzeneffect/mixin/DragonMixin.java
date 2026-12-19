@@ -13,11 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class DragonMixin {
     @Inject(method = "addEffect", at = @At("HEAD"), cancellable = true)
     private void forzen$boss(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
-        if (!effect.is(ForzenEffect.FORZEN)) return;
+        if (effect.getEffect() != ForzenEffect.FORZEN.get()) return;
         LivingEntity boss = (LivingEntity)(Object)this;
-        if (!boss.hasEffect(ForzenEffect.FORZEN)) {
+        if (!boss.hasEffect(ForzenEffect.FORZEN.get())) {
             boss.forceAddEffect(effect, source);
-            cir.setReturnValue(boss.hasEffect(ForzenEffect.FORZEN));
+            cir.setReturnValue(boss.hasEffect(ForzenEffect.FORZEN.get()));
         } else cir.setReturnValue(false);
     }
 }

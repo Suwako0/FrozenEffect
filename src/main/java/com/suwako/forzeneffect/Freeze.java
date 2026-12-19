@@ -3,23 +3,22 @@ package com.suwako.forzeneffect;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.enchantment.EnchantmentCategory;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.entity.PartEntity;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.*;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.entity.PartEntity;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.*;
+import net.minecraftforge.eventbus.api.Event;
 import static com.suwako.forzeneffect.ForzenEffect.FORZEN;
 
 public final class Freeze {
@@ -44,14 +43,14 @@ public final class Freeze {
     private static boolean allowed(Entity e) {
         return !(e instanceof ItemEntity) && e.isAlive() && !active(e)
                 && e.getPersistentData().getLong(UNTIL) <= e.level().getGameTime()
-                && (!(e instanceof LivingEntity l) || !l.hasEffect(FORZEN));
+                && (!(e instanceof LivingEntity l) || !l.hasEffect(FORZEN.get()));
     }
 
     public static boolean apply(Entity entity, int ticks, Entity source) {
         Entity e = root(entity);
         if (ticks <= 0 || e.level().isClientSide || !allowed(e)) return false;
         if (e instanceof LivingEntity l) {
-            return l.addEffect(new MobEffectInstance(FORZEN, ticks, 0, false, false, true), source);
+            return l.addEffect(new MobEffectInstance(FORZEN.get(), ticks, 0, false, false, true), source);
         }
         e.getPersistentData().putInt(LEFT, ticks);
         start(e);
@@ -60,35 +59,36 @@ public final class Freeze {
 
     // Scale only new applications. Saved effects and client packets already carry the final duration.
     public static MobEffectInstance adjustDuration(LivingEntity target, MobEffectInstance effect) {
-        if (target.level().isClientSide || !effect.is(FORZEN) || effect.getDuration() <= 0) return effect;
+        if (target.level().isClientSide || effect.getEffect() != FORZEN.get()) return effect;
         var chest = target.getItemBySlot(EquipmentSlot.CHEST);
-        if (!chest.is(ItemTags.CHEST_ARMOR_ENCHANTABLE)) return effect;
-        var enchantment = target.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolder(ForzenEffect.FROST_PROTECTION);
-        if (enchantment.isEmpty()) return effect;
-        int level = chest.getEnchantmentLevel(enchantment.get());
-        if (level <= 0) return effect;
-        int tenths = switch (level) {
-            case 1 -> 7;
-            case 2 -> 5;
-            default -> 3;
-        };
-        int ticks = (int)Math.ceilDiv((long)effect.getDuration() * tenths, 10L);
+        int ticks = effect.getDuration();
+        if (ticks > 0 && EnchantmentCategory.ARMOR_CHEST.canEnchant(chest.getItem())) {
+            int level = chest.getEnchantmentLevel(ForzenEffect.FROST_PROTECTION.get());
+            if (level > 0) {
+                int tenths = level == 1 ? 7 : level == 2 ? 5 : 3;
+                ticks = (int)(((long)ticks * tenths + 9) / 10);
+            }
+        }
+        // Keep potion colour in the bottle, but use our own particles on the entity.
         return new MobEffectInstance(effect.getEffect(), ticks, effect.getAmplifier(),
-                effect.isAmbient(), effect.isVisible(), effect.showIcon());
+                effect.isAmbient(), false, effect.showIcon());
     }
 
     @SubscribeEvent
     public static void applicable(MobEffectEvent.Applicable event) {
-        if (event.getEffectInstance().is(FORZEN) && !event.getEntity().level().isClientSide) {
-            event.setResult(allowed(event.getEntity()) ? MobEffectEvent.Applicable.Result.APPLY
-                    : MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+        if (event.getEffectInstance().getEffect() == FORZEN.get() && !event.getEntity().level().isClientSide) {
+            event.setResult(allowed(event.getEntity()) ? Event.Result.ALLOW
+                    : Event.Result.DENY);
         }
     }
 
     @SubscribeEvent
-    public static void particles(EffectParticleModificationEvent event) {
-        if (event.getEffect().is(FORZEN)) event.setVisible(false);
+    public static void melee(LivingDamageEvent event) {
+        var source = event.getSource();
+        if (event.getAmount() <= 0 || !(source.getEntity() instanceof LivingEntity attacker)
+                || source.getDirectEntity() != attacker || attacker.level().isClientSide) return;
+        int level = attacker.getMainHandItem().getEnchantmentLevel(ForzenEffect.FROSTBIND.get());
+        if (level > 0) apply(event.getEntity(), 20 * level, attacker);
     }
 
     @SubscribeEvent
@@ -104,7 +104,7 @@ public final class Freeze {
             data.remove(UNTIL);
             return;
         }
-        if (e instanceof LivingEntity l ? l.hasEffect(FORZEN) : e.getPersistentData().getInt(LEFT) > 0) {
+        if (e instanceof LivingEntity l ? l.hasEffect(FORZEN.get()) : e.getPersistentData().getInt(LEFT) > 0) {
             start(e);
         } else {
             long until = e.getPersistentData().getLong(UNTIL);
@@ -160,19 +160,22 @@ public final class Freeze {
     private static void shatter(ServerLevel level, Entity e) {
         var center = e.getBoundingBox().getCenter();
         float width = e.getBbWidth(), height = e.getBbHeight();
-        int count = Math.clamp((int)(10 + 8 * (width + height)), 12, 72);
+        int count = net.minecraft.util.Mth.clamp((int)(10 + 8 * (width + height)), 12, 72);
         level.sendParticles(ForzenEffect.SHARD.get(), center.x, center.y, center.z, count,
                 width * .32, height * .29, width * .32, .12);
         level.playSound(null, center.x, center.y, center.z, SoundEvents.GLASS_BREAK,
                 e.getSoundSource(), .85f, .88f + level.random.nextFloat() * .18f);
     }
 
-    @SubscribeEvent
-    public static void before(EntityTickEvent.Pre event) {
-        Entity e = event.getEntity();
-        if (!((FrozenFlag)e).forzen$isLocked()) return;
-        if (!e.isAlive() || (!e.level().isClientSide && e instanceof LivingEntity l && !l.hasEffect(FORZEN))) {
+    // Called at the normal Entity.tick site on both sides, after tickCount and old pose advance.
+    public static void tick(Entity e) {
+        if (!((FrozenFlag)e).forzen$isLocked()) {
+            e.tick();
+            return;
+        }
+        if (!e.isAlive() || (!e.level().isClientSide && e instanceof LivingEntity l && !l.hasEffect(FORZEN.get()))) {
             finish(e);
+            e.tick();
             return;
         }
         e.setDeltaMovement(Vec3.ZERO);
@@ -186,18 +189,9 @@ public final class Freeze {
             }
         }
         // Players must keep networking, inventory, damage and status timers ticking.
-        if (e instanceof Player) return;
-        event.setCanceled(true);
-        // Advance damage, fire, drowning and effect expiry, but skip mob AI and travel.
-        if (e instanceof LivingEntity l) {
-            l.baseTick();
-            e.setDeltaMovement(Vec3.ZERO);
-        }
-    }
-
-    @SubscribeEvent
-    public static void after(EntityTickEvent.Post event) {
-        if (active(event.getEntity())) event.getEntity().setDeltaMovement(Vec3.ZERO);
+        if (e instanceof Player) e.tick();
+        else if (e instanceof LivingEntity l) l.baseTick();
+        if (active(e)) e.setDeltaMovement(Vec3.ZERO);
     }
 
     @SubscribeEvent
@@ -213,7 +207,7 @@ public final class Freeze {
                             if (apply(e, ticks, ctx.getSource().getEntity())) count++;
                         } else if (active(e)) {
                             if (e instanceof LivingEntity l) {
-                                if (l.removeEffect(FORZEN)) count++;
+                                if (l.removeEffect(FORZEN.get())) count++;
                             } else {
                                 finish(e);
                                 count++;

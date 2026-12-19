@@ -7,7 +7,7 @@ import com.suwako.forzeneffect.Freeze;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.client.model.pipeline.VertexConsumerWrapper;
+import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 
 /** Multiply model colours while leaving animation, lighting and non-model passes intact. */
 public final class ThawTint extends VertexConsumerWrapper {
@@ -31,7 +31,7 @@ public final class ThawTint extends VertexConsumerWrapper {
         };
     }
 
-    @Override public VertexConsumer setColor(int r, int g, int b, int a) {
-        return super.setColor(Math.round(r * red), Math.round(g * green), b, a);
+    @Override public VertexConsumer color(int r, int g, int b, int a) {
+        return super.color(Math.round(r * red), Math.round(g * green), b, a);
     }
 }

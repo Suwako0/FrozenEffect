@@ -4,14 +4,12 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.*;
-import net.minecraft.core.component.DataComponents;
-import net.neoforged.neoforge.gametest.*;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
+import net.minecraftforge.gametest.*;
 
 @GameTestHolder("forzeneffect")
 @PrefixGameTestTemplate(false)
@@ -19,14 +17,12 @@ public class FreezeTests {
     @GameTest(templateNamespace="minecraft", template="igloo/top", timeoutTicks=150)
     public static void frostProtection(GameTestHelper h) {
         var level = h.getLevel();
-        var ench = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolder(ForzenEffect.FROST_PROTECTION).orElseThrow();
-        h.assertTrue(ench.value().getMaxLevel() == 3 && ench.is(EnchantmentTags.TRADEABLE)
-                && ench.is(EnchantmentTags.IN_ENCHANTING_TABLE), "protection availability");
+        var ench = ForzenEffect.FROST_PROTECTION.get();
+        h.assertTrue(ench.getMaxLevel() == 3 && ench.isTradeable() && ench.isDiscoverable(), "protection availability");
         for (var item : new net.minecraft.world.item.Item[]{Items.DIAMOND_HELMET, Items.DIAMOND_LEGGINGS,
                 Items.DIAMOND_BOOTS, Items.ELYTRA, Items.DIAMOND_SWORD}) {
             var stack = new ItemStack(item);
-            h.assertTrue(!stack.supportsEnchantment(ench) && !stack.isPrimaryItemFor(ench), "invalid protection item " + item);
+            h.assertTrue(!ench.canEnchant(stack) && !stack.canApplyAtEnchantingTable(ench), "invalid protection item " + item);
         }
         var tab = ForzenEffect.TAB.get();
         tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
@@ -35,18 +31,18 @@ public class FreezeTests {
         for (int i = 1; i <= 3; i++) {
             int rank = i;
             h.assertTrue(tab.getDisplayItems().stream().anyMatch(stack -> stack.is(Items.ENCHANTED_BOOK)
-                    && stack.get(DataComponents.STORED_ENCHANTMENTS).getLevel(ench) == rank), "missing protection book");
+                    && EnchantmentHelper.getEnchantments(stack).getOrDefault(ench, 0) == rank), "missing protection book");
             var armor = new ItemStack(Items.DIAMOND_CHESTPLATE);
-            h.assertTrue(armor.isPrimaryItemFor(ench) && armor.supportsEnchantment(ench), "chestplate rejected");
+            h.assertTrue(armor.canApplyAtEnchantingTable(ench) && ench.canEnchant(armor), "chestplate rejected");
             armor.enchant(ench, rank);
             var mob = EntityType.ZOMBIE.create(level);
             mob.setItemSlot(EquipmentSlot.CHEST, armor);
             h.assertTrue(Freeze.apply(mob, 100, null)
-                    && mob.getEffect(ForzenEffect.FORZEN).getDuration() == expected[rank], "wrong protection " + rank);
+                    && mob.getEffect(ForzenEffect.FORZEN.get()).getDuration() == expected[rank], "wrong protection " + rank);
             var loaded = EntityType.ZOMBIE.create(level);
             loaded.load(mob.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
-            Freeze.join(new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(loaded, level));
-            h.assertTrue(loaded.getEffect(ForzenEffect.FORZEN).getDuration() == expected[rank], "double reduction");
+            Freeze.join(new net.minecraftforge.event.entity.EntityJoinLevelEvent(loaded, level));
+            h.assertTrue(loaded.getEffect(ForzenEffect.FORZEN.get()).getDuration() == expected[rank], "double reduction");
         }
         var armor = new ItemStack(Items.IRON_CHESTPLATE);
         armor.enchant(ench, 3);
@@ -55,14 +51,14 @@ public class FreezeTests {
         var unguarded = EntityType.ZOMBIE.create(level);
         unguarded.setItemSlot(EquipmentSlot.HEAD, helmet);
         h.assertTrue(Freeze.apply(unguarded, 100, null)
-                && unguarded.getEffect(ForzenEffect.FORZEN).getDuration() == 100, "forced helmet reduced freeze");
+                && unguarded.getEffect(ForzenEffect.FORZEN.get()).getDuration() == 100, "forced helmet reduced freeze");
         var infinite = EntityType.ZOMBIE.create(level);
         infinite.setItemSlot(EquipmentSlot.CHEST, armor.copy());
-        infinite.forceAddEffect(new net.minecraft.world.effect.MobEffectInstance(ForzenEffect.FORZEN, -1), null);
-        h.assertTrue(infinite.getEffect(ForzenEffect.FORZEN).isInfiniteDuration(), "infinite freeze changed");
+        infinite.forceAddEffect(new net.minecraft.world.effect.MobEffectInstance(ForzenEffect.FORZEN.get(), -1), null);
+        h.assertTrue(infinite.getEffect(ForzenEffect.FORZEN.get()).isInfiniteDuration(), "infinite freeze changed");
         var mob = h.spawn(EntityType.COW, 3, 2, 3);
         mob.setItemSlot(EquipmentSlot.CHEST, armor);
-        mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(ForzenEffect.FORZEN, 100));
+        mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(ForzenEffect.FORZEN.get(), 100));
         h.runAtTickTime(32, () -> h.assertTrue(!Freeze.active(mob) && Freeze.protectionLeft(mob) > 0,
                 "protected target did not thaw after 30 ticks"));
         h.runAtTickTime(139, () -> {
@@ -84,13 +80,22 @@ public class FreezeTests {
         h.assertTrue(pos.equals(chicken.position()), "moved");
         var dragon = EntityType.ENDER_DRAGON.create(h.getLevel());
         h.assertTrue(Freeze.apply(dragon, 100, null) && Freeze.active(dragon), "dragon");
-        dragon.removeEffect(ForzenEffect.FORZEN);
+        dragon.removeEffect(ForzenEffect.FORZEN.get());
         h.assertTrue(Freeze.protectionLeft(dragon) == 100, "early thaw deadline");
         h.assertTrue(!Freeze.active(dragon) && !Freeze.apply(dragon, 10, null), "cleared");
         var arrow = h.spawn(EntityType.ARROW, 2, 2, 2);
         arrow.setDeltaMovement(.12, 0, 0);
         h.assertTrue(Freeze.apply(arrow, 20, null), "arrow");
-        var player = h.makeMockServerPlayerInLevel();
+        // Forge's vanilla mock login has no Netty channel. Attach an in-memory connection
+        // and insert the player directly so the real packet listener and player ticks run.
+        var level = h.getLevel();
+        var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "FreezeTester"));
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        var channel = new io.netty.channel.embedded.EmbeddedChannel(connection);
+        player.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(level.getServer(), connection, player);
+        player.moveTo(pos.x, pos.y, pos.z);
+        level.addNewPlayer(player);
         // GameTest's EmbeddedChannel has no network tick. In a normal connection the
         // game packet listener calls ServerPlayer.doTick once each server tick.
         for (int i = 1; i <= 20; i++) h.runAtTickTime(i, player::doTick);
@@ -101,24 +106,21 @@ public class FreezeTests {
         Freeze.apply(dead, 200, null);
         dead.kill();
         h.assertTrue(!Freeze.active(dead), "death");
-        var ench = h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolder(ResourceLocation.fromNamespaceAndPath("forzeneffect","forzen")).orElseThrow();
-        h.assertTrue(ench.is(EnchantmentTags.TRADEABLE) && ench.is(EnchantmentTags.IN_ENCHANTING_TABLE), "tags");
+        var ench = ForzenEffect.FROSTBIND.get();
+        h.assertTrue(ench.isTradeable() && ench.isDiscoverable(), "weapon enchant availability");
         var tab = ForzenEffect.TAB.get();
         tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
                 h.getLevel().enabledFeatures(), true, h.getLevel().registryAccess()));
         for (int i=1; i<=3; i++) {
             int rank = i;
             h.assertTrue(tab.getDisplayItems().stream().anyMatch(item -> item.is(Items.ENCHANTED_BOOK)
-                    && item.get(DataComponents.STORED_ENCHANTMENTS).getLevel(ench) == rank), "missing book " + rank);
+                    && EnchantmentHelper.getEnchantments(item).getOrDefault(ench, 0) == rank), "missing book " + rank);
         }
-        var brew = h.getLevel().potionBrewing();
-        ItemStack normal = brew.mix(new ItemStack(Items.BLUE_ICE), PotionContents.createItemStack(Items.POTION, Potions.AWKWARD));
-        h.assertTrue(normal.get(DataComponents.POTION_CONTENTS).getColor() == 0xff86e4ff, "wrong potion tint");
-        ItemStack longer = brew.mix(new ItemStack(Items.REDSTONE), normal);
-        ItemStack splash = brew.mix(new ItemStack(Items.GUNPOWDER), longer);
-        h.assertTrue(splash.is(Items.SPLASH_POTION) && splash.get(DataComponents.POTION_CONTENTS).getAllEffects()
-                .iterator().next().getDuration() == 200, "brewing");
+        ItemStack normal = BrewingRecipeRegistry.getOutput(ForzenEffect.bottle(Items.POTION, Potions.AWKWARD), new ItemStack(Items.BLUE_ICE));
+        h.assertTrue(PotionUtils.getColor(normal) == 0x86e4ff, "wrong potion tint");
+        ItemStack longer = BrewingRecipeRegistry.getOutput(normal, new ItemStack(Items.REDSTONE));
+        ItemStack splash = BrewingRecipeRegistry.getOutput(longer, new ItemStack(Items.GUNPOWDER));
+        h.assertTrue(splash.is(Items.SPLASH_POTION) && PotionUtils.getMobEffects(splash).get(0).getDuration() == 200, "brewing");
         var sword = new ItemStack(Items.DIAMOND_SWORD);
         sword.enchant(ench, 3);
         player.setItemSlot(EquipmentSlot.MAINHAND, sword);
@@ -139,18 +141,15 @@ public class FreezeTests {
         h.assertTrue(!Freeze.apply(drop, 100, null), "drop accepted freeze");
         Freeze.start(drop);
         h.assertTrue(!Freeze.active(drop), "drop locked directly");
-        net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffects(h.getLevel(), target,
-                player.damageSources().playerAttack(player));
-        h.assertTrue(target.hasEffect(ForzenEffect.FORZEN)
-                && target.getEffect(ForzenEffect.FORZEN).getDuration() == 60, "frostbind III");
+        target.hurt(player.damageSources().playerAttack(player), 1f);
+        h.assertTrue(target.hasEffect(ForzenEffect.FORZEN.get())
+                && target.getEffect(ForzenEffect.FORZEN.get()).getDuration() == 60, "frostbind III");
         var armor = new ItemStack(Items.IRON_CHESTPLATE);
-        armor.enchant(h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolder(ForzenEffect.FROST_PROTECTION).orElseThrow(), 3);
+        armor.enchant(ForzenEffect.FROST_PROTECTION.get(), 3);
         var guarded = h.spawn(EntityType.COW, 3, 2, 4);
         guarded.setItemSlot(EquipmentSlot.CHEST, armor);
-        net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffects(h.getLevel(), guarded,
-                player.damageSources().playerAttack(player));
-        h.assertTrue(guarded.getEffect(ForzenEffect.FORZEN).getDuration() == 18, "protected melee");
+        guarded.hurt(player.damageSources().playerAttack(player), 1f);
+        h.assertTrue(guarded.getEffect(ForzenEffect.FORZEN.get()).getDuration() == 18, "protected melee");
 
         class Bottle extends net.minecraft.world.entity.projectile.ThrownPotion {
             Bottle() { super(h.getLevel(), target.getX(), target.getY(), target.getZ()); }
@@ -164,25 +163,25 @@ public class FreezeTests {
         bottle.setItem(splash);
         var sheep = h.spawn(EntityType.SHEEP, 4, 2, 4);
         bottle.hit(sheep);
-        h.assertTrue(sheep.hasEffect(ForzenEffect.FORZEN)
-                && sheep.getEffect(ForzenEffect.FORZEN).getDuration() == 200, "splash");
-        h.assertTrue(target.getEffect(ForzenEffect.FORZEN).getDuration() == 60, "splash extended active timer");
+        h.assertTrue(sheep.hasEffect(ForzenEffect.FORZEN.get())
+                && sheep.getEffect(ForzenEffect.FORZEN.get()).getDuration() == 200, "splash");
+        h.assertTrue(target.getEffect(ForzenEffect.FORZEN.get()).getDuration() == 60, "splash extended active timer");
         var groundTarget = h.spawn(EntityType.COW, 3, 2, 4);
         groundTarget.setItemSlot(EquipmentSlot.CHEST, armor.copy());
         var groundBottle = new Bottle();
         groundBottle.setItem(splash);
         groundBottle.ground();
-        h.assertTrue(groundTarget.hasEffect(ForzenEffect.FORZEN)
-                && groundTarget.getEffect(ForzenEffect.FORZEN).getDuration() == 60, "protected ground splash");
+        h.assertTrue(groundTarget.hasEffect(ForzenEffect.FORZEN.get())
+                && groundTarget.getEffect(ForzenEffect.FORZEN.get()).getDuration() == 60, "protected ground splash");
         h.assertTrue(!Freeze.active(drop) && Freeze.protectionLeft(drop) == 0
                 && drop.getDeltaMovement().equals(velocity), "splash affected dropped item");
         h.runAtTickTime(10, () -> h.assertTrue(Freeze.active(chicken) && pos.equals(chicken.position())
                 && Freeze.active(player) && Freeze.active(arrow), "early thaw"));
         h.runAtTickTime(22, () -> {
-            h.assertTrue(!Freeze.active(chicken), "chicken still frozen " + chicken.getEffect(ForzenEffect.FORZEN));
+            h.assertTrue(!Freeze.active(chicken), "chicken still frozen " + chicken.getEffect(ForzenEffect.FORZEN.get()));
             h.assertTrue(arrow.getDeltaMovement().x > 0, "projectile did not resume");
             h.assertTrue(!Freeze.active(arrow), "arrow still frozen " + arrow.getPersistentData());
-            h.assertTrue(!Freeze.active(player), "player still frozen " + player.getEffect(ForzenEffect.FORZEN) + player.getPersistentData());
+            h.assertTrue(!Freeze.active(player), "player still frozen " + player.getEffect(ForzenEffect.FORZEN.get()) + player.getPersistentData());
             h.assertTrue(!Freeze.apply(chicken, 20, null), "no cooldown " + chicken.getPersistentData());
             h.assertTrue(Freeze.protectionLeft(chicken) > 0 && Freeze.protectionLeft(arrow) > 0
                     && Freeze.protectionLeft(player) > 0, "missing thaw tint");
@@ -191,11 +190,13 @@ public class FreezeTests {
             h.assertTrue(Freeze.protectionLeft(chicken) == left, "duplicate thaw");
             var reloaded = EntityType.CHICKEN.create(h.getLevel());
             reloaded.load(chicken.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
-            Freeze.join(new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(reloaded, h.getLevel()));
+            Freeze.join(new net.minecraftforge.event.entity.EntityJoinLevelEvent(reloaded, h.getLevel()));
             h.assertTrue(Freeze.protectionLeft(reloaded) == left, "lost protection on reload");
         });
         h.runAtTickTime(121, () -> h.assertTrue(!Freeze.apply(chicken, 20, null), "protection short"));
         h.runAtTickTime(126, () -> {
+            level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            channel.finishAndReleaseAll();
             h.assertTrue(Freeze.protectionLeft(chicken) == 0, "tint outlasted protection");
             h.assertTrue(Freeze.apply(chicken, 20, null), "protection long");
             h.succeed();

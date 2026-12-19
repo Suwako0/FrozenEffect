@@ -14,10 +14,9 @@ abstract class EntityMixin implements FrozenFlag {
     @Unique private static final EntityDataAccessor<Long> FORZEN_STATE =
             SynchedEntityData.defineId(Entity.class, EntityDataSerializers.LONG);
 
-    @Redirect(method = "<init>", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/network/syncher/SynchedEntityData$Builder;build()Lnet/minecraft/network/syncher/SynchedEntityData;"))
-    private SynchedEntityData forzen$define(SynchedEntityData.Builder builder) {
-        return builder.define(FORZEN_STATE, 0L).build();
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void forzen$define(CallbackInfo ci) {
+        ((Entity)(Object)this).getEntityData().define(FORZEN_STATE, 0L);
     }
 
     public long forzen$state() {

@@ -101,9 +101,9 @@ public final class IceMesh {
         float u, v;
         Point(Vector3f pos) { this.pos = pos; }
         void draw(PoseStack.Pose pose, VertexConsumer out, int light) {
-            out.addVertex(pose, pos.x, pos.y, pos.z).setColor(color).setUv(u,v).setOverlay(overlay)
-                    .setLight(originalLight == LightTexture.FULL_BRIGHT ? originalLight : light)
-                    .setNormal(pose, norm.x, norm.y, norm.z);
+            out.vertex(pose.pose(), pos.x, pos.y, pos.z).color(color).uv(u,v).overlayCoords(overlay)
+                    .uv2(originalLight == LightTexture.FULL_BRIGHT ? originalLight : light)
+                    .normal(pose.normal(), norm.x, norm.y, norm.z).endVertex();
         }
     }
 
@@ -114,28 +114,33 @@ public final class IceMesh {
         final Matrix3f normal;
         final boolean capture;
         Point p;
+        int defaultColor = -1;
         Batch(RenderType type, Matrix4f inverse, Matrix3f normal, boolean capture) {
             this.type = type;
             this.inverse = inverse;
             this.normal = normal;
             this.capture = capture;
         }
-        public VertexConsumer addVertex(float x, float y, float z) {
+        public VertexConsumer vertex(double x, double y, double z) {
             if (capture && !overflow) {
                 if (++count > 32768) { overflow = true; p = null; return this; }
-                p = new Point(inverse.transformPosition(x, y, z, new Vector3f()));
+                p = new Point(inverse.transformPosition((float)x, (float)y, (float)z, new Vector3f()));
+                p.color = defaultColor;
                 points.add(p);
             }
             return this;
         }
-        public VertexConsumer setColor(int r, int g, int b, int a) {
+        public void endVertex() { p = null; }
+        public void defaultColor(int r, int g, int b, int a) { defaultColor = a<<24 | r<<16 | g<<8 | b; }
+        public void unsetDefaultColor() { defaultColor = -1; }
+        public VertexConsumer color(int r, int g, int b, int a) {
             if (p != null) p.color = a<<24 | r<<16 | g<<8 | b;
             return this;
         }
-        public VertexConsumer setUv(float u, float v) { if (p != null) {p.u=u; p.v=v;} return this; }
-        public VertexConsumer setUv1(int u, int v) { if (p != null) p.overlay = v<<16 | u; return this; }
-        public VertexConsumer setUv2(int u, int v) { if (p != null) p.originalLight = v<<16 | u; return this; }
-        public VertexConsumer setNormal(float x, float y, float z) {
+        public VertexConsumer uv(float u, float v) { if (p != null) {p.u=u; p.v=v;} return this; }
+        public VertexConsumer overlayCoords(int u, int v) { if (p != null) p.overlay = v<<16 | u; return this; }
+        public VertexConsumer uv2(int u, int v) { if (p != null) p.originalLight = v<<16 | u; return this; }
+        public VertexConsumer normal(float x, float y, float z) {
             if (p != null) normal.transform(x,y,z,p.norm);
             return this;
         }
@@ -156,7 +161,7 @@ public final class IceMesh {
         n.normalize();
         float span = Math.min(a.pos.distance(b.pos), a.pos.distance(d.pos));
         if (span < .008f) return;
-        float lift = Math.clamp(span * .026f, .002f, .035f);
+        float lift = net.minecraft.util.Mth.clamp(span * .026f, .002f, .035f);
         int tint = n.y > .55f ? 0xeaffffff : 0xb9c2edff;
         ice(new Vector3f(a.pos).fma(lift,n), n, 0,0,tint);
         ice(new Vector3f(b.pos).fma(lift,n), n, 1,0,tint);
@@ -167,7 +172,7 @@ public final class IceMesh {
         Point[] face = {a,b,c,d};
         Arrays.sort(face, Comparator.comparingDouble(v -> v.pos.y));
         Vector3f edge = new Vector3f(face[0].pos).lerp(face[1].pos, .12f + .76f*rng.nextFloat()).fma(lift,n);
-        float length = Math.min(Math.clamp(height*.20f, .08f, 1.4f), span*(.29f + rng.nextFloat()*.65f));
+        float length = Math.min(net.minecraft.util.Mth.clamp(height*.20f, .08f, 1.4f), span*(.29f + rng.nextFloat()*.65f));
         if (edge.y < length*.65f) return;
         icicleStep(edge, length * .18f, length * .55f);
         icicleStep(edge.sub(0, length * .55f, 0), length * .09f, length * .45f);
@@ -197,8 +202,8 @@ public final class IceMesh {
     private void snow(Entity entity, PoseStack poses, MultiBufferSource buffers, float partial) {
         var out = buffers.getBuffer(STAR);
         float time = (entity.tickCount + partial) * .012f;
-        float size = Math.clamp(height*.032f,.026f,.19f);
-        int flakes = Math.clamp((int)(6 + width*4), 6, 36);
+        float size = net.minecraft.util.Mth.clamp(height*.032f,.026f,.19f);
+        int flakes = net.minecraft.util.Mth.clamp((int)(6 + width*4), 6, 36);
         for (int i=0; i<flakes; i++) {
             double angle = i*2.4 + entity.getId() + time*.48;
             double phase = (i*.618 + time) % 1;
@@ -209,9 +214,9 @@ public final class IceMesh {
             int alpha = (int)(Math.sin(phase*Math.PI)*218);
             for (int j=0; j<4; j++) {
                 int x = j==1 || j==2 ? 1 : 0, y = j>=2 ? 1 : 0;
-                out.addVertex(poses.last(), size*(2*x-1), size*(2*y-1),0)
-                        .setColor(214,249,255,alpha).setUv(x,y).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setLight(LightTexture.FULL_BRIGHT).setNormal(poses.last(),0,0,1);
+                out.vertex(poses.last().pose(), size*(2*x-1), size*(2*y-1),0)
+                        .color(214,249,255,alpha).uv(x,y).overlayCoords(OverlayTexture.NO_OVERLAY)
+                        .uv2(LightTexture.FULL_BRIGHT).normal(poses.last().normal(),0,0,1).endVertex();
             }
             poses.popPose();
         }

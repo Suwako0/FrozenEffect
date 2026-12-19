@@ -19,11 +19,11 @@ abstract class LivingMixin {
 
     @Inject(method = "onEffectAdded", at = @At("RETURN"))
     private void forzen$added(MobEffectInstance effect, Entity source, CallbackInfo ci) {
-        if (effect.is(ForzenEffect.FORZEN)) Freeze.start((LivingEntity)(Object)this);
+        if (effect.getEffect() == ForzenEffect.FORZEN.get()) Freeze.start((LivingEntity)(Object)this);
     }
 
     @Inject(method = "onEffectRemoved", at = @At("RETURN"))
     private void forzen$removed(MobEffectInstance effect, CallbackInfo ci) {
-        if (effect.is(ForzenEffect.FORZEN)) Freeze.finish((LivingEntity)(Object)this);
+        if (effect.getEffect() == ForzenEffect.FORZEN.get()) Freeze.finish((LivingEntity)(Object)this);
     }
 }

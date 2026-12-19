@@ -4,9 +4,9 @@ import com.suwako.forzeneffect.*;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
+import java.util.List;
 import net.minecraft.sounds.*;
-import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.projectile.ThrownPotion;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,9 +20,8 @@ abstract class SplashMixin {
     private void forzen$shatter(Level level, int event, BlockPos pos, int color,
             net.minecraft.world.phys.HitResult hit) {
         var bottle = (ThrownPotion)(Object)this;
-        var contents = bottle.getItem().getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
-        for (var effect : contents.getAllEffects()) {
-            if (!effect.is(ForzenEffect.FORZEN)) continue;
+        for (var effect : PotionUtils.getMobEffects(bottle.getItem())) {
+            if (effect.getEffect() != ForzenEffect.FORZEN.get()) continue;
             if (level instanceof net.minecraft.server.level.ServerLevel server) {
                 var impact = hit.getLocation();
                 server.sendParticles(ForzenEffect.BURST.get(), impact.x, impact.y + .12,
@@ -35,10 +34,10 @@ abstract class SplashMixin {
     }
 
     @Inject(method = "applySplash", at = @At("HEAD"))
-    private void forzen$splash(Iterable<MobEffectInstance> effects, Entity hit, CallbackInfo ci) {
+    private void forzen$splash(List<MobEffectInstance> effects, Entity hit, CallbackInfo ci) {
         ThrownPotion potion = (ThrownPotion)(Object)this;
         for (var effect : effects) {
-            if (!effect.is(ForzenEffect.FORZEN)) continue;
+            if (effect.getEffect() != ForzenEffect.FORZEN.get()) continue;
             int ticks = effect.isInfiniteDuration() ? Integer.MAX_VALUE : effect.getDuration();
             if (hit != null) Freeze.apply(hit, ticks, potion.getOwner());
             for (Entity target : potion.level().getEntities(potion, potion.getBoundingBox().inflate(4, 2, 4))) {

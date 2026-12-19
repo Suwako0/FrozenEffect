@@ -5,10 +5,11 @@ import com.suwako.forzeneffect.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.*;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.*;
+import net.minecraftforge.event.TickEvent;
 
 @EventBusSubscriber(modid = ForzenEffect.ID, value = Dist.CLIENT)
 public final class FrostClient {
@@ -32,11 +33,12 @@ public final class FrostClient {
     }
 
     static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(ForzenEffect.ID, "textures/fx/" + name + ".png");
+        return new ResourceLocation(ForzenEffect.ID, "textures/fx/" + name + ".png");
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
         IceMesh.clean();
         var mc = Minecraft.getInstance();
         if (viewer != mc.player) {
@@ -64,7 +66,7 @@ public final class FrostClient {
     public static void overlay(RenderGuiEvent.Post event) {
         var mc = Minecraft.getInstance();
         if (viewer == null || viewer != mc.player || !viewer.isAlive() || !mc.options.getCameraType().isFirstPerson()) return;
-        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float partial = event.getPartialTick();
         float opacity = fade.opacity(partial);
         if (opacity <= 0) return;
         var gui = event.getGuiGraphics();

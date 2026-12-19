@@ -4,24 +4,22 @@ import com.suwako.forzeneffect.ForzenEffect;
 import net.minecraft.client.particle.*;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.*;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.*;
 
-@EventBusSubscriber(modid = ForzenEffect.ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = ForzenEffect.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class FrostAssets {
-    private static final ModelResourceLocation DRINK = model("forzen");
-    private static final ModelResourceLocation SPLASH = model("splash_forzen");
-    private static final ModelResourceLocation LINGER = model("lingering_forzen");
+    private static final ResourceLocation DRINK = model("forzen");
+    private static final ResourceLocation SPLASH = model("splash_forzen");
+    private static final ResourceLocation LINGER = model("lingering_forzen");
 
-    private static ModelResourceLocation model(String path) {
-        return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(ForzenEffect.ID, "item/" + path));
+    private static ResourceLocation model(String path) {
+        return new ResourceLocation(ForzenEffect.ID, "item/" + path);
     }
 
     @SubscribeEvent
@@ -31,10 +29,10 @@ public final class FrostAssets {
         event.register(LINGER);
     }
 
-    public static ModelResourceLocation bottle(ItemStack stack) {
+    public static ResourceLocation bottle(ItemStack stack) {
         if (!stack.is(Items.POTION) && !stack.is(Items.SPLASH_POTION) && !stack.is(Items.LINGERING_POTION)) return null;
-        var potion = stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion();
-        if (potion.isEmpty() || !(potion.get().is(ForzenEffect.NORMAL) || potion.get().is(ForzenEffect.LONG))) return null;
+        var potion = PotionUtils.getPotion(stack);
+        if (potion != ForzenEffect.NORMAL.get() && potion != ForzenEffect.LONG.get()) return null;
         return stack.is(Items.POTION) ? DRINK : stack.is(Items.SPLASH_POTION) ? SPLASH : LINGER;
     }
 
@@ -66,7 +64,7 @@ public final class FrostAssets {
             super.tick();
             oRoll = roll;
             if (!onGround) roll += spin;
-            alpha = Math.clamp((lifetime - age) / 6f, 0f, 1f);
+            alpha = net.minecraft.util.Mth.clamp((lifetime - age) / 6f, 0f, 1f);
         }
         @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
         @Override protected int getLightColor(float partial) { return LightTexture.FULL_BRIGHT; }
@@ -93,7 +91,7 @@ public final class FrostAssets {
             super.tick();
             oRoll = roll;
             roll += .13f;
-            alpha = Math.clamp((lifetime - age) / 9f, 0f, 1f);
+            alpha = net.minecraft.util.Mth.clamp((lifetime - age) / 9f, 0f, 1f);
         }
         @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
         @Override protected int getLightColor(float partial) { return LightTexture.FULL_BRIGHT; }

@@ -2,30 +2,30 @@ package com.suwako.forzeneffect.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.neoforged.neoforge.client.model.pipeline.VertexConsumerWrapper;
+import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.renderer.entity.EnderDragonRenderer;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.data.event.GatherDataEvent;
 
-@EventBusSubscriber(modid="forzeneffect", value=Dist.CLIENT)
+@EventBusSubscriber(modid="forzeneffect", value=Dist.CLIENT, bus=EventBusSubscriber.Bus.MOD)
 public class CheckClient {
     @SubscribeEvent
     public static void check(GatherDataEvent event) throws Exception {
-        var models = new java.util.HashSet<net.minecraft.client.resources.model.ModelResourceLocation>();
+        var models = new java.util.HashSet<net.minecraft.resources.ResourceLocation>();
         for (var item : new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.POTION,
                 net.minecraft.world.item.Items.SPLASH_POTION, net.minecraft.world.item.Items.LINGERING_POTION}) {
-            var base = net.minecraft.world.item.alchemy.PotionContents.createItemStack(item,
-                    com.suwako.forzeneffect.ForzenEffect.NORMAL);
-            var longer = net.minecraft.world.item.alchemy.PotionContents.createItemStack(item,
-                    com.suwako.forzeneffect.ForzenEffect.LONG);
-            var mundane = net.minecraft.world.item.alchemy.PotionContents.createItemStack(item,
+            var base = com.suwako.forzeneffect.ForzenEffect.bottle(item,
+                    com.suwako.forzeneffect.ForzenEffect.NORMAL.get());
+            var longer = com.suwako.forzeneffect.ForzenEffect.bottle(item,
+                    com.suwako.forzeneffect.ForzenEffect.LONG.get());
+            var mundane = com.suwako.forzeneffect.ForzenEffect.bottle(item,
                     net.minecraft.world.item.alchemy.Potions.MUNDANE);
             var model = FrostAssets.bottle(base);
             if (model == null || !model.equals(FrostAssets.bottle(longer)) || FrostAssets.bottle(mundane) != null)
@@ -39,7 +39,7 @@ public class CheckClient {
         probe("chicken", ChickenModel.createBodyLayer(), .4f, .7f);
         probe("player", LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false),64,64), .6f, 1.8f);
         probe("dragon", EnderDragonRenderer.createBodyLayer(), 16f, 8f);
-        for (String name : new String[]{"net.minecraft.client.Minecraft",
+        for (String name : new String[]{"net.minecraft.client.Minecraft", "net.minecraft.client.multiplayer.ClientLevel",
                 "net.minecraft.client.renderer.entity.EntityRenderDispatcher",
                 "net.minecraft.client.renderer.entity.player.PlayerRenderer",
                 "net.minecraft.client.renderer.entity.ItemRenderer", "net.minecraft.client.renderer.ItemInHandRenderer"}) {
@@ -72,15 +72,15 @@ public class CheckClient {
         class Sample extends VertexConsumerWrapper {
             int color;
             Sample() { super(null); }
-            @Override public VertexConsumer setColor(int r, int g, int b, int a) {
+            @Override public VertexConsumer color(int r, int g, int b, int a) {
                 color = a << 24 | r << 16 | g << 8 | b;
                 return this;
             }
         }
         var sample = new Sample();
-        new ThawTint(sample, 1).setColor(0x80ffffff);
+        new ThawTint(sample, 1).color(0x80ffffff);
         if (sample.color != 0x806ec2ff) throw new AssertionError("incorrect blue tint or alpha");
-        new ThawTint(sample, 0).setColor(0x809a7043);
+        new ThawTint(sample, 0).color(0x809a7043);
         if (sample.color != 0x809a7043) throw new AssertionError("tint did not fade");
         System.out.println("Verified thaw tint and alpha");
     }
@@ -94,7 +94,7 @@ public class CheckClient {
                 new Matrix3f(pose.last().normal()).invert(), true);
         pose.scale(-1, -1, 1);
         pose.translate(0, -1.501, 0);
-        model.bakeRoot().render(pose, vertices, 0xf000f0, 0);
+        model.bakeRoot().render(pose, vertices, 0xf000f0, 0, 1, 1, 1, 1);
         mesh.buildShell(42L);
         int count = mesh.shellVertices();
         if (count < 24 || count % 4 != 0) throw new AssertionError(name + ": " + count);
