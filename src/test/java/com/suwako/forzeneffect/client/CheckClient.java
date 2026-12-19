@@ -6,8 +6,8 @@ import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.renderer.entity.EnderDragonRenderer;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
+import com.mojang.math.Matrix3f;
+import com.mojang.math.Matrix4f;
 
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 import net.minecraftforge.api.distmarker.Dist;
@@ -89,9 +89,11 @@ public class CheckClient {
         IceMesh mesh = new IceMesh(width, height, false, null);
         PoseStack pose = new PoseStack();
         pose.translate(5, 1, -9);
-        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(37));
-        var vertices = mesh.batch(null, new Matrix4f(pose.last().pose()).invert(),
-                new Matrix3f(pose.last().normal()).invert(), true);
+        pose.mulPose(com.mojang.math.Vector3f.YP.rotationDegrees(37));
+        Matrix4f inverse = pose.last().pose().copy();
+        Matrix3f normal = pose.last().normal().copy();
+        if (!inverse.invert() || !normal.invert()) throw new AssertionError("singular pose");
+        var vertices = mesh.batch(null, inverse, normal, true);
         pose.scale(-1, -1, 1);
         pose.translate(0, -1.501, 0);
         model.bakeRoot().render(pose, vertices, 0xf000f0, 0, 1, 1, 1, 1);

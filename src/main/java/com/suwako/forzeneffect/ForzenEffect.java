@@ -1,8 +1,7 @@
 package com.suwako.forzeneffect;
 
 import net.minecraft.core.particles.*;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.NonNullList;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.*;
@@ -23,7 +22,6 @@ public final class ForzenEffect {
     private static final DeferredRegister<Potion> POTIONS = DeferredRegister.create(ForgeRegistries.POTIONS, ID);
     private static final DeferredRegister<Enchantment> ENCHANTMENTS = DeferredRegister.create(ForgeRegistries.ENCHANTMENTS, ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, ID);
-    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
 
     public static final RegistryObject<MobEffect> FORZEN = EFFECTS.register("forzen",
             () -> new MobEffect(MobEffectCategory.HARMFUL, 0x86E4FF) {});
@@ -38,21 +36,23 @@ public final class ForzenEffect {
     public static final RegistryObject<Potion> NORMAL = potion("forzen", 100);
     public static final RegistryObject<Potion> LONG = potion("long_forzen", 200);
 
-    public static final RegistryObject<CreativeModeTab> TAB = TABS.register("forzen",
-            () -> CreativeModeTab.builder()
-                    .title(Component.translatable("itemGroup.forzeneffect"))
-                    .icon(() -> bottle(Items.SPLASH_POTION, NORMAL.get()))
-                    .displayItems((params, output) -> {
-                        for (var ench : new Enchantment[]{FROSTBIND.get(), FROST_PROTECTION.get()}) {
-                            for (int level = 1; level <= ench.getMaxLevel(); level++) {
-                                output.accept(EnchantedBookItem.createForEnchantment(new EnchantmentInstance(ench, level)));
-                            }
-                        }
-                        for (Item item : new Item[]{Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION}) {
-                            output.accept(bottle(item, NORMAL.get()));
-                            output.accept(bottle(item, LONG.get()));
-                        }
-                    }).build());
+    public static final CreativeModeTab TAB = new CreativeModeTab(ID) {
+        @Override public ItemStack makeIcon() {
+            return bottle(Items.SPLASH_POTION, NORMAL.get());
+        }
+
+        @Override public void fillItemList(NonNullList<ItemStack> output) {
+            for (var ench : new Enchantment[]{FROSTBIND.get(), FROST_PROTECTION.get()}) {
+                for (int level = 1; level <= ench.getMaxLevel(); level++) {
+                    output.add(EnchantedBookItem.createForEnchantment(new EnchantmentInstance(ench, level)));
+                }
+            }
+            for (Item item : new Item[]{Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION}) {
+                output.add(bottle(item, NORMAL.get()));
+                output.add(bottle(item, LONG.get()));
+            }
+        }
+    };
 
     public static ItemStack bottle(Item item, Potion potion) {
         return PotionUtils.setPotion(new ItemStack(item), potion);
@@ -68,7 +68,6 @@ public final class ForzenEffect {
         POTIONS.register(bus);
         ENCHANTMENTS.register(bus);
         PARTICLES.register(bus);
-        TABS.register(bus);
         bus.addListener(this::setup);
         MinecraftForge.EVENT_BUS.register(Freeze.class);
     }

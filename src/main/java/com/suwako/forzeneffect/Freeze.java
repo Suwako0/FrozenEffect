@@ -33,7 +33,7 @@ public final class Freeze {
     public static long protectionLeft(Entity e) {
         if (!(e instanceof FrozenFlag f)) return 0;
         long until = f.forzen$state();
-        return until > 0 && e.isAlive() ? Math.max(0, until - e.level().getGameTime()) : 0;
+        return until > 0 && e.isAlive() ? Math.max(0, until - e.level.getGameTime()) : 0;
     }
 
     public static Entity root(Entity e) {
@@ -42,13 +42,13 @@ public final class Freeze {
 
     private static boolean allowed(Entity e) {
         return !(e instanceof ItemEntity) && e.isAlive() && !active(e)
-                && e.getPersistentData().getLong(UNTIL) <= e.level().getGameTime()
+                && e.getPersistentData().getLong(UNTIL) <= e.level.getGameTime()
                 && (!(e instanceof LivingEntity l) || !l.hasEffect(FORZEN.get()));
     }
 
     public static boolean apply(Entity entity, int ticks, Entity source) {
         Entity e = root(entity);
-        if (ticks <= 0 || e.level().isClientSide || !allowed(e)) return false;
+        if (ticks <= 0 || e.level.isClientSide || !allowed(e)) return false;
         if (e instanceof LivingEntity l) {
             return l.addEffect(new MobEffectInstance(FORZEN.get(), ticks, 0, false, false, true), source);
         }
@@ -59,7 +59,7 @@ public final class Freeze {
 
     // Scale only new applications. Saved effects and client packets already carry the final duration.
     public static MobEffectInstance adjustDuration(LivingEntity target, MobEffectInstance effect) {
-        if (target.level().isClientSide || effect.getEffect() != FORZEN.get()) return effect;
+        if (target.level.isClientSide || effect.getEffect() != FORZEN.get()) return effect;
         var chest = target.getItemBySlot(EquipmentSlot.CHEST);
         int ticks = effect.getDuration();
         if (ticks > 0 && EnchantmentCategory.ARMOR_CHEST.canEnchant(chest.getItem())) {
@@ -76,7 +76,7 @@ public final class Freeze {
 
     @SubscribeEvent
     public static void applicable(MobEffectEvent.Applicable event) {
-        if (event.getEffectInstance().getEffect() == FORZEN.get() && !event.getEntity().level().isClientSide) {
+        if (event.getEffectInstance().getEffect() == FORZEN.get() && !event.getEntity().level.isClientSide) {
             event.setResult(allowed(event.getEntity()) ? Event.Result.ALLOW
                     : Event.Result.DENY);
         }
@@ -86,7 +86,7 @@ public final class Freeze {
     public static void melee(LivingDamageEvent event) {
         var source = event.getSource();
         if (event.getAmount() <= 0 || !(source.getEntity() instanceof LivingEntity attacker)
-                || source.getDirectEntity() != attacker || attacker.level().isClientSide) return;
+                || source.getDirectEntity() != attacker || attacker.level.isClientSide) return;
         int level = attacker.getMainHandItem().getEnchantmentLevel(ForzenEffect.FROSTBIND.get());
         if (level > 0) apply(event.getEntity(), 20 * level, attacker);
     }
@@ -108,12 +108,12 @@ public final class Freeze {
             start(e);
         } else {
             long until = e.getPersistentData().getLong(UNTIL);
-            ((FrozenFlag)e).forzen$state(until > e.level().getGameTime() ? until : 0L);
+            ((FrozenFlag)e).forzen$state(until > e.level.getGameTime() ? until : 0L);
         }
     }
 
     public static void start(Entity e) {
-        if (e instanceof ItemEntity || e.level().isClientSide || !e.isAlive() || active(e)) return;
+        if (e instanceof ItemEntity || e.level.isClientSide || !e.isAlive() || active(e)) return;
         if (!(e instanceof LivingEntity) && !e.getPersistentData().contains("forzeneffect.vx")) {
             var velocity = e.getDeltaMovement();
             e.getPersistentData().putDouble("forzeneffect.vx", velocity.x);
@@ -136,14 +136,14 @@ public final class Freeze {
     }
 
     public static void finish(Entity e) {
-        if (e.level().isClientSide || !((FrozenFlag)e).forzen$isLocked()) return;
+        if (e.level.isClientSide || !((FrozenFlag)e).forzen$isLocked()) return;
         var data = e.getPersistentData();
-        long until = e.level().getGameTime() + protection(data.getLong(AGE));
+        long until = e.level.getGameTime() + protection(data.getLong(AGE));
         data.putLong(UNTIL, until);
         data.remove(AGE);
         data.remove(LEFT);
         ((FrozenFlag)e).forzen$state(until);
-        if (e.isAlive() && e.level() instanceof ServerLevel level) shatter(level, e);
+        if (e.isAlive() && e.level instanceof ServerLevel level) shatter(level, e);
         restoreVelocity(e);
     }
 
@@ -173,13 +173,13 @@ public final class Freeze {
             e.tick();
             return;
         }
-        if (!e.isAlive() || (!e.level().isClientSide && e instanceof LivingEntity l && !l.hasEffect(FORZEN.get()))) {
+        if (!e.isAlive() || (!e.level.isClientSide && e instanceof LivingEntity l && !l.hasEffect(FORZEN.get()))) {
             finish(e);
             e.tick();
             return;
         }
         e.setDeltaMovement(Vec3.ZERO);
-        if (!e.level().isClientSide) {
+        if (!e.level.isClientSide) {
             var data = e.getPersistentData();
             data.putLong(AGE, data.getLong(AGE) + 1);
             if (!(e instanceof LivingEntity)) {
@@ -215,7 +215,7 @@ public final class Freeze {
                         }
                     }
                     int changed = count;
-                    ctx.getSource().sendSuccess(() -> Component.translatable("commands.forzeneffect.changed", changed), true);
+                    ctx.getSource().sendSuccess(Component.translatable("commands.forzeneffect.changed", changed), true);
                     return count;
                 }))));
     }

@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[47,)"
+loaderVersion="[43,)"
 license="All Rights Reserved"
 [[mods]]
 modId="forzeneffect"
@@ -10,10 +10,10 @@ description="Freeze entities in mid-motion with frost, icicles and a temporary t
 [[dependencies.forzeneffect]]
 modId="forge"
 mandatory=true
-versionRange="[47.3.0,48)"
+versionRange="[43.4.0,44)"
 side="BOTH"
 [[dependencies.forzeneffect]]
 modId="minecraft"
 mandatory=true
-versionRange="[1.20.1,1.20.2)"
+versionRange="[1.19.2,1.19.3)"
 side="BOTH"

@@ -69,14 +69,16 @@ public final class FrostClient {
         float partial = event.getPartialTick();
         float opacity = fade.opacity(partial);
         if (opacity <= 0) return;
-        var gui = event.getGuiGraphics();
-        int w = gui.guiWidth(), h = gui.guiHeight();
+        var window = mc.getWindow();
+        int w = window.getGuiScaledWidth(), h = window.getGuiScaledHeight();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         float pulse = .92f + .07f * (float)Math.cos((viewer.tickCount + partial) * .18);
-        gui.setColor(1, 1, 1, opacity * pulse);
-        gui.blit(RIME, 0, 0, 0f, 0f, w, h, w, h);
-        gui.setColor(1, 1, 1, 1);
+        RenderSystem.setShaderColor(1, 1, 1, opacity * pulse);
+        RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
+        RenderSystem.setShaderTexture(0, RIME);
+        net.minecraft.client.gui.GuiComponent.blit(event.getPoseStack(), 0, 0, 0f, 0f, w, h, w, h);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
     }
 }

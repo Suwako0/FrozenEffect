@@ -8,9 +8,9 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Entity;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import com.mojang.math.Matrix3f;
+import com.mojang.math.Matrix4f;
+import net.minecraft.world.phys.Vec3;
 
 /** Record the posed model in dispatcher-local space. Camera movement and lighting remain live. */
 public final class IceMesh {
@@ -33,7 +33,7 @@ public final class IceMesh {
     }
 
     public static void clean() {
-        CACHE.keySet().removeIf(e -> e.isRemoved() || !Freeze.active(e) || e.level() != Minecraft.getInstance().level);
+        CACHE.keySet().removeIf(e -> e.isRemoved() || !Freeze.active(e) || e.level != Minecraft.getInstance().level);
     }
 
     public static <T extends Entity> void render(EntityRenderer<T> renderer, T entity, float yaw, float partial,
@@ -63,8 +63,12 @@ public final class IceMesh {
 
     private <T extends Entity> void capture(EntityRenderer<T> renderer, T entity, float yaw, float partial,
             PoseStack poses, MultiBufferSource buffers, int light) {
-        Matrix4f inverse = new Matrix4f(poses.last().pose()).invert();
-        Matrix3f normal = new Matrix3f(poses.last().normal()).invert();
+        Matrix4f inverse = poses.last().pose().copy();
+        Matrix3f normal = poses.last().normal().copy();
+        if (!inverse.invert() || !normal.invert()) {
+            overflow = true;
+            return;
+        }
         // Keep non-model passes (text, lines, glint) out of the ice geometry.
         renderer.render(entity, yaw, partial, poses, type -> {
             boolean model = type.mode() == VertexFormat.Mode.QUADS &&
@@ -96,14 +100,15 @@ public final class IceMesh {
     }
 
     private static class Point {
-        final Vector3f pos, norm = new Vector3f(0, 1, 0);
+        final Vec3 pos;
+        Vec3 norm = new Vec3(0, 1, 0);
         int color = -1, overlay = OverlayTexture.NO_OVERLAY, originalLight;
         float u, v;
-        Point(Vector3f pos) { this.pos = pos; }
+        Point(Vec3 pos) { this.pos = pos; }
         void draw(PoseStack.Pose pose, VertexConsumer out, int light) {
-            out.vertex(pose.pose(), pos.x, pos.y, pos.z).color(color).uv(u,v).overlayCoords(overlay)
+            out.vertex(pose.pose(), (float)pos.x, (float)pos.y, (float)pos.z).color(color).uv(u,v).overlayCoords(overlay)
                     .uv2(originalLight == LightTexture.FULL_BRIGHT ? originalLight : light)
-                    .normal(pose.normal(), norm.x, norm.y, norm.z).endVertex();
+                    .normal(pose.normal(), (float)norm.x, (float)norm.y, (float)norm.z).endVertex();
         }
     }
 
@@ -124,7 +129,9 @@ public final class IceMesh {
         public VertexConsumer vertex(double x, double y, double z) {
             if (capture && !overflow) {
                 if (++count > 32768) { overflow = true; p = null; return this; }
-                p = new Point(inverse.transformPosition((float)x, (float)y, (float)z, new Vector3f()));
+                var v = new com.mojang.math.Vector4f((float)x, (float)y, (float)z, 1);
+                v.transform(inverse);
+                p = new Point(new Vec3(v.x(), v.y(), v.z()));
                 p.color = defaultColor;
                 points.add(p);
             }
@@ -141,14 +148,18 @@ public final class IceMesh {
         public VertexConsumer overlayCoords(int u, int v) { if (p != null) p.overlay = v<<16 | u; return this; }
         public VertexConsumer uv2(int u, int v) { if (p != null) p.originalLight = v<<16 | u; return this; }
         public VertexConsumer normal(float x, float y, float z) {
-            if (p != null) normal.transform(x,y,z,p.norm);
+            if (p != null) {
+                var v = new com.mojang.math.Vector3f(x, y, z);
+                v.transform(normal);
+                p.norm = new Vec3(v.x(), v.y(), v.z());
+            }
             return this;
         }
     }
 
-    private void ice(Vector3f pos, Vector3f n, float u, float v, int color) {
+    private void ice(Vec3 pos, Vec3 n, float u, float v, int color) {
         Point p = new Point(pos);
-        p.norm.set(n);
+        p.norm = n;
         p.u = u;
         p.v = v;
         p.color = color;
@@ -156,44 +167,44 @@ public final class IceMesh {
     }
 
     private void coat(Point a, Point b, Point c, Point d, Random rng) {
-        Vector3f n = new Vector3f(a.norm);
-        if (n.lengthSquared() < .001f || !n.isFinite() || a.color >>> 24 < 80) return;
-        n.normalize();
-        float span = Math.min(a.pos.distance(b.pos), a.pos.distance(d.pos));
+        Vec3 n = a.norm;
+        if (n.lengthSqr() < .001f || !Double.isFinite(n.lengthSqr()) || a.color >>> 24 < 80) return;
+        n = n.normalize();
+        float span = (float)Math.min(a.pos.distanceTo(b.pos), a.pos.distanceTo(d.pos));
         if (span < .008f) return;
         float lift = net.minecraft.util.Mth.clamp(span * .026f, .002f, .035f);
         int tint = n.y > .55f ? 0xeaffffff : 0xb9c2edff;
-        ice(new Vector3f(a.pos).fma(lift,n), n, 0,0,tint);
-        ice(new Vector3f(b.pos).fma(lift,n), n, 1,0,tint);
-        ice(new Vector3f(c.pos).fma(lift,n), n, 1,1,tint);
-        ice(new Vector3f(d.pos).fma(lift,n), n, 0,1,tint);
+        ice(a.pos.add(n.scale(lift)), n, 0,0,tint);
+        ice(b.pos.add(n.scale(lift)), n, 1,0,tint);
+        ice(c.pos.add(n.scale(lift)), n, 1,1,tint);
+        ice(d.pos.add(n.scale(lift)), n, 0,1,tint);
         // Hang stepped square icicles from low, exposed edges.
         if (n.y > .22f || span < .055f || rng.nextFloat() > .43f) return;
         Point[] face = {a,b,c,d};
         Arrays.sort(face, Comparator.comparingDouble(v -> v.pos.y));
-        Vector3f edge = new Vector3f(face[0].pos).lerp(face[1].pos, .12f + .76f*rng.nextFloat()).fma(lift,n);
+        Vec3 edge = face[0].pos.lerp(face[1].pos, .12f + .76f*rng.nextFloat()).add(n.scale(lift));
         float length = Math.min(net.minecraft.util.Mth.clamp(height*.20f, .08f, 1.4f), span*(.29f + rng.nextFloat()*.65f));
         if (edge.y < length*.65f) return;
         icicleStep(edge, length * .18f, length * .55f);
-        icicleStep(edge.sub(0, length * .55f, 0), length * .09f, length * .45f);
+        icicleStep(edge.subtract(0, length * .55f, 0), length * .09f, length * .45f);
     }
 
-    private void icicleStep(Vector3f top, float radius, float drop) {
-        Vector3f[] base = new Vector3f[4];
+    private void icicleStep(Vec3 top, float radius, float drop) {
+        Vec3[] base = new Vec3[4];
         for (int i = 0; i < 4; i++) {
             float x = i == 1 || i == 2 ? radius : -radius;
-            base[i] = new Vector3f(top).add(x, -drop, i < 2 ? -radius : radius);
+            base[i] = top.add(x, -drop, i < 2 ? -radius : radius);
         }
         for (int i = 0; i < 4; i++) {
-            Vector3f a = base[i], b = base[(i + 1) % 4];
-            Vector3f side = new Vector3f(b.z - a.z, 0, a.x - b.x).normalize();
+            Vec3 a = base[i], b = base[(i + 1) % 4];
+            Vec3 side = new Vec3(b.z - a.z, 0, a.x - b.x).normalize();
             int color = i % 2 == 0 ? 0xffeaffff : 0xff92ceff;
-            ice(new Vector3f(a).add(0, drop, 0), side, 0, 0, color);
-            ice(new Vector3f(b).add(0, drop, 0), side, .25f, 0, color);
+            ice(a.add(0, drop, 0), side, 0, 0, color);
+            ice(b.add(0, drop, 0), side, .25f, 0, color);
             ice(b, side, .25f, .5f, color);
             ice(a, side, 0, .5f, color);
         }
-        Vector3f down = new Vector3f(0, -1, 0);
+        Vec3 down = new Vec3(0, -1, 0);
         for (int i = 0; i < 4; i++) {
             ice(base[i], down, i == 1 || i == 2 ? .25f : 0, i < 2 ? 0 : .25f, 0xff90bcff);
         }

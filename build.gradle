@@ -28,7 +28,7 @@ minecraft {
     mappings channel: 'official', version: minecraft_version
     runs {
         configureEach {
-            workingDirectory project.file("run/${name}")
+            workingDirectory project.file("run/${minecraft_version}/${name}")
             mods { forzeneffect { source sourceSets.main } }
         }
         client {}

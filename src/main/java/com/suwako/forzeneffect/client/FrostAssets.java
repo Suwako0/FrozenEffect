@@ -38,10 +38,16 @@ public final class FrostAssets {
 
     @SubscribeEvent
     public static void burst(RegisterParticleProvidersEvent event) {
-        event.registerSprite(ForzenEffect.BURST.get(), (type, level, x, y, z, dx, dy, dz) ->
-                new IceBurst(level, x, y, z));
-        event.registerSprite(ForzenEffect.SHARD.get(), (type, level, x, y, z, dx, dy, dz) ->
-                new Shard(level, x, y, z, dx, dy, dz));
+        event.register(ForzenEffect.BURST.get(), sprites -> (type, level, x, y, z, dx, dy, dz) -> {
+            var particle = new IceBurst(level, x, y, z);
+            particle.pickSprite(sprites);
+            return particle;
+        });
+        event.register(ForzenEffect.SHARD.get(), sprites -> (type, level, x, y, z, dx, dy, dz) -> {
+            var particle = new Shard(level, x, y, z, dx, dy, dz);
+            particle.pickSprite(sprites);
+            return particle;
+        });
     }
 
     private static final class Shard extends TextureSheetParticle {

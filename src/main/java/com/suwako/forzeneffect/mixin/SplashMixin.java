@@ -38,10 +38,14 @@ abstract class SplashMixin {
         ThrownPotion potion = (ThrownPotion)(Object)this;
         for (var effect : effects) {
             if (effect.getEffect() != ForzenEffect.FORZEN.get()) continue;
-            int ticks = effect.isInfiniteDuration() ? Integer.MAX_VALUE : effect.getDuration();
+            int ticks = effect.getDuration();
             if (hit != null) Freeze.apply(hit, ticks, potion.getOwner());
-            for (Entity target : potion.level().getEntities(potion, potion.getBoundingBox().inflate(4, 2, 4))) {
-                double distance = target.getBoundingBox().distanceToSqr(potion.position());
+            for (Entity target : potion.level.getEntities(potion, potion.getBoundingBox().inflate(4, 2, 4))) {
+                var box = target.getBoundingBox();
+                double distance = potion.position().distanceToSqr(
+                        net.minecraft.util.Mth.clamp(potion.getX(), box.minX, box.maxX),
+                        net.minecraft.util.Mth.clamp(potion.getY(), box.minY, box.maxY),
+                        net.minecraft.util.Mth.clamp(potion.getZ(), box.minZ, box.maxZ));
                 if (distance >= 16) continue;
                 int duration = (int)Math.round(ticks * (1 - Math.sqrt(distance) / 4));
                 if (duration > 20) Freeze.apply(target, duration, potion.getOwner());
