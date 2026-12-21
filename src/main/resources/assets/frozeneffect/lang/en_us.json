@@ -1,0 +1,11 @@
+{
+  "effect.frozeneffect.frozen": "Frozen",
+  "enchantment.frozeneffect.frozen": "Frostbind",
+  "enchantment.frozeneffect.frost_protection": "Frost Protection",
+  "item.minecraft.potion.effect.frozen": "Potion of Freezing",
+  "item.minecraft.splash_potion.effect.frozen": "Splash Potion of Freezing",
+  "item.minecraft.lingering_potion.effect.frozen": "Lingering Potion of Freezing",
+  "item.minecraft.tipped_arrow.effect.frozen": "Arrow of Freezing",
+  "commands.frozeneffect.changed": "Changed freeze state for %s entities",
+  "itemGroup.frozeneffect": "Frozen"
+}

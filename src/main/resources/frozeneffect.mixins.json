@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "com.suwako.frozeneffect.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "EntityMixin",
+    "LivingMixin",
+    "DragonMixin",
+    "SplashMixin",
+    "ProjectileUtilMixin",
+    "PlayerPacketsMixin"
+  ],
+  "client": [
+    "DispatcherMixin",
+    "ControlsMixin",
+    "HandsMixin",
+    "PlayerHandMixin",
+    "PotionModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
+

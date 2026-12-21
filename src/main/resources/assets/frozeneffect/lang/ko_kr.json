@@ -1,0 +1,11 @@
+{
+  "effect.frozeneffect.frozen": "동결",
+  "enchantment.frozeneffect.frozen": "동결",
+  "enchantment.frozeneffect.frost_protection": "냉기 보호",
+  "item.minecraft.potion.effect.frozen": "동결의 물약",
+  "item.minecraft.splash_potion.effect.frozen": "투척용 동결의 물약",
+  "item.minecraft.lingering_potion.effect.frozen": "잔류형 동결의 물약",
+  "item.minecraft.tipped_arrow.effect.frozen": "동결의 화살",
+  "commands.frozeneffect.changed": "%s개 엔티티의 동결 상태를 변경했습니다",
+  "itemGroup.frozeneffect": "동결"
+}

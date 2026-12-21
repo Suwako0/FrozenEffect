@@ -1,0 +1,11 @@
+{
+  "effect.frozeneffect.frozen": "Congelato",
+  "enchantment.frozeneffect.frozen": "Legame di gelo",
+  "enchantment.frozeneffect.frost_protection": "Protezione dal gelo",
+  "item.minecraft.potion.effect.frozen": "Pozione di congelamento",
+  "item.minecraft.splash_potion.effect.frozen": "Pozione di congelamento da lancio",
+  "item.minecraft.lingering_potion.effect.frozen": "Pozione di congelamento persistente",
+  "item.minecraft.tipped_arrow.effect.frozen": "Freccia di congelamento",
+  "commands.frozeneffect.changed": "Stato di congelamento modificato per %s entità",
+  "itemGroup.frozeneffect": "Congelato"
+}

@@ -1,0 +1,11 @@
+{
+  "effect.frozeneffect.frozen": "Заморозка",
+  "enchantment.frozeneffect.frozen": "Ледяные оковы",
+  "enchantment.frozeneffect.frost_protection": "Морозостойкость",
+  "item.minecraft.potion.effect.frozen": "Зелье заморозки",
+  "item.minecraft.splash_potion.effect.frozen": "Взрывное зелье заморозки",
+  "item.minecraft.lingering_potion.effect.frozen": "Туманное зелье заморозки",
+  "item.minecraft.tipped_arrow.effect.frozen": "Стрела заморозки",
+  "commands.frozeneffect.changed": "Состояние заморозки изменено для %s сущностей",
+  "itemGroup.frozeneffect": "Заморозка"
+}

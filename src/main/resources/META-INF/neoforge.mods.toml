@@ -2,19 +2,19 @@ modLoader="javafml"
 loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
-modId="forzeneffect"
+modId="frozeneffect"
 version="${mod_version}"
-displayName="ForzenEffect"
+displayName="FrozenEffect"
 authors="Suwako"
 description="Freeze entities in mid-motion with frost, icicles and a temporary thaw shield."
 [[mixins]]
-config="forzeneffect.mixins.json"
-[[dependencies.forzeneffect]]
+config="frozeneffect.mixins.json"
+[[dependencies.frozeneffect]]
 modId="neoforge"
 type="required"
 versionRange="[21.1.248,)"
 side="BOTH"
-[[dependencies.forzeneffect]]
+[[dependencies.frozeneffect]]
 modId="minecraft"
 type="required"
 versionRange="[1.21.1,1.21.2)"
