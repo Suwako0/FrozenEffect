@@ -8,8 +8,10 @@
     "EntityMixin",
     "ServerTickMixin",
     "LivingMixin",
+    "CombatTrackerMixin",
     "DragonMixin",
     "SplashMixin",
+    "ProjectileUtilMixin",
     "PlayerPacketsMixin"
   ],
   "client": [

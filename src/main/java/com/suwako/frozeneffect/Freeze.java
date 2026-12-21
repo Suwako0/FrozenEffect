@@ -83,15 +83,6 @@ public final class Freeze {
     }
 
     @SubscribeEvent
-    public static void melee(LivingDamageEvent event) {
-        var source = event.getSource();
-        if (event.getAmount() <= 0 || !(source.getEntity() instanceof LivingEntity attacker)
-                || source.getDirectEntity() != attacker || attacker.level.isClientSide) return;
-        int level = attacker.getMainHandItem().getEnchantmentLevel(FrozenEffect.FROSTBIND.get());
-        if (level > 0) apply(event.getEntity(), 20 * level, attacker);
-    }
-
-    @SubscribeEvent
     public static void join(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
         if (event.getLevel().isClientSide || !e.isAlive()) return;
