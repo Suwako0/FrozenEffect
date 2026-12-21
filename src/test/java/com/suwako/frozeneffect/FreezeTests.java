@@ -2,6 +2,14 @@ package com.suwako.frozeneffect;
 
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Items;
@@ -14,6 +22,109 @@ import net.minecraftforge.gametest.*;
 @GameTestHolder("frozeneffect")
 @PrefixGameTestTemplate(false)
 public class FreezeTests {
+    private static ServerPlayer testPlayer(GameTestHelper h, Vec3 pos) {
+        // Forge's vanilla mock login has no Netty channel. Attach an in-memory connection
+        // and insert the player directly so the real packet listener and player ticks run.
+        var level = h.getLevel();
+        var player = new ServerPlayer(level.getServer(), level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "FreezeTester"));
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        player.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(level.getServer(), connection, player);
+        player.moveTo(pos.x, pos.y, pos.z);
+        level.addNewPlayer(player);
+        return player;
+    }
+
+    private static void removeTestPlayer(ServerPlayer player) {
+        player.serverLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+        ((io.netty.channel.embedded.EmbeddedChannel)player.connection.connection.channel()).finishAndReleaseAll();
+    }
+
+    @GameTest(templateNamespace="minecraft", template="igloo/top")
+    public static void sweepDamage(GameTestHelper h) {
+        var attacker = h.makeMockSurvivalPlayer();
+        var sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(FrozenEffect.FROSTBIND.get(), 2);
+        sword.enchant(Enchantments.SWEEPING_EDGE, 3);
+        attacker.setItemSlot(EquipmentSlot.MAINHAND, sword);
+        attacker.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(100);
+        var main = h.spawn(EntityType.COW, 3, 2, 3);
+        attacker.setPos(main.position().add(0, 0, -1));
+        attacker.setOnGround(true);
+        var swept = h.spawn(EntityType.COW, 4, 2, 3);
+        var immune = h.spawn(EntityType.COW, 2, 2, 3);
+        immune.setInvulnerable(true);
+        var creative = testPlayer(h, main.position().add(0, 0, 1));
+        creative.setGameMode(GameType.CREATIVE);
+        var shielded = h.spawn(EntityType.COW, 3, 2, 4);
+        shielded.setAbsorptionAmount(10);
+        var cancelled = h.spawn(EntityType.COW, 2, 2, 4);
+        class CancelDamage {
+            boolean intercepted;
+
+            @net.minecraftforge.eventbus.api.SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+            public void cancel(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+                if (event.getEntity() == cancelled) {
+                    intercepted = true;
+                    event.setCanceled(true);
+                }
+            }
+        }
+        var listener = new CancelDamage();
+        var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        bus.register(listener);
+        try {
+            attacker.attack(main);
+            h.assertTrue(creative.isCreative() && creative.getHealth() == creative.getMaxHealth()
+                    && !Freeze.active(creative), "creative sweep");
+        } finally {
+            bus.unregister(listener);
+            removeTestPlayer(creative);
+        }
+        h.assertTrue(listener.intercepted && cancelled.getHealth() == cancelled.getMaxHealth() && !Freeze.active(cancelled), "cancelled sweep");
+        h.assertTrue(Freeze.active(main) && main.getEffect(FrozenEffect.FROZEN.get()).getDuration() == 40,
+                "primary hit did not apply rank II");
+        h.assertTrue(swept.getHealth() < swept.getMaxHealth() && Freeze.active(swept), "damaging sweep");
+        h.assertTrue(!Freeze.active(immune), "invulnerable sweep");
+        h.assertTrue(shielded.getAbsorptionAmount() < 10 && shielded.getHealth() == shielded.getMaxHealth()
+                && !Freeze.active(shielded), "fully absorbed sweep");
+        h.succeed();
+    }
+
+    @GameTest(templateNamespace="minecraft", template="igloo/top")
+    public static void waterSplash(GameTestHelper h) {
+        var level = h.getLevel();
+        var center = h.absolutePos(new BlockPos(1, 2, 3));
+        for (int x = 0; x <= 5; x++) {
+            level.setBlockAndUpdate(center.east(x).above(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(center.east(x), Blocks.WATER.defaultBlockState());
+        }
+        level.setBlockAndUpdate(center.below(), Blocks.WATER.defaultBlockState());
+        level.setBlockAndUpdate(center.east(2).above(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(center.east(3), Blocks.OAK_SLAB.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true));
+        var start = center.getCenter().add(0, .9, 0);
+        for (var stack : new ItemStack[]{FrozenEffect.bottle(Items.SPLASH_POTION, Potions.POISON),
+                FrozenEffect.bottle(Items.LINGERING_POTION, FrozenEffect.NORMAL.get()),
+                FrozenEffect.bottle(Items.SPLASH_POTION, FrozenEffect.LONG.get())}) {
+            var bottle = new ThrownPotion(level, start.x, start.y, start.z);
+            bottle.setItem(stack);
+            bottle.setDeltaMovement(0, -.8, 0);
+            bottle.tick();
+            if (stack.is(Items.LINGERING_POTION) || PotionUtils.getPotion(stack) == Potions.POISON) {
+                h.assertTrue(!bottle.isRemoved() && level.getBlockState(center).is(Blocks.WATER), "unrelated potion");
+            } else h.assertTrue(bottle.isRemoved(), "passed through water surface");
+        }
+        h.assertTrue(level.getBlockState(center).is(Blocks.ICE) && level.getBlockState(center.east()).is(Blocks.ICE)
+                && level.getBlockState(center.east(4)).is(Blocks.ICE), "surface not frozen");
+        h.assertTrue(level.getBlockState(center.below()).is(Blocks.WATER)
+                && level.getBlockState(center.east(2)).is(Blocks.WATER)
+                && level.getBlockState(center.east(3)).is(Blocks.OAK_SLAB)
+                && level.getBlockState(center.east(5)).is(Blocks.WATER), "ice outside exposed splash area");
+        h.succeed();
+    }
+
     @GameTest(templateNamespace="minecraft", template="igloo/top", timeoutTicks=150)
     public static void frostProtection(GameTestHelper h) {
         var level = h.getLevel();
@@ -86,16 +197,8 @@ public class FreezeTests {
         var arrow = h.spawn(EntityType.ARROW, 2, 2, 2);
         arrow.setDeltaMovement(.12, 0, 0);
         h.assertTrue(Freeze.apply(arrow, 20, null), "arrow");
-        // Forge's vanilla mock login has no Netty channel. Attach an in-memory connection
-        // and insert the player directly so the real packet listener and player ticks run.
         var level = h.getLevel();
-        var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
-                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "FreezeTester"));
-        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
-        var channel = new io.netty.channel.embedded.EmbeddedChannel(connection);
-        player.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(level.getServer(), connection, player);
-        player.moveTo(pos.x, pos.y, pos.z);
-        level.addNewPlayer(player);
+        var player = testPlayer(h, pos);
         // GameTest's EmbeddedChannel has no network tick. In a normal connection the
         // game packet listener calls ServerPlayer.doTick once each server tick.
         for (int i = 1; i <= 20; i++) h.runAtTickTime(i, player::doTick);
@@ -151,7 +254,7 @@ public class FreezeTests {
         guarded.hurt(player.damageSources().playerAttack(player), 1f);
         h.assertTrue(guarded.getEffect(FrozenEffect.FROZEN.get()).getDuration() == 18, "protected melee");
 
-        class Bottle extends net.minecraft.world.entity.projectile.ThrownPotion {
+        class Bottle extends ThrownPotion {
             Bottle() { super(h.getLevel(), target.getX(), target.getY(), target.getZ()); }
             void ground() {
                 onHit(new net.minecraft.world.phys.BlockHitResult(position(), net.minecraft.core.Direction.UP,
@@ -161,8 +264,18 @@ public class FreezeTests {
         }
         var bottle = new Bottle();
         bottle.setItem(splash);
+        var snowball = h.spawn(EntityType.SNOWBALL, 3, 2, 4);
+        var flyingPotion = h.spawn(EntityType.POTION, 4, 2, 4);
+        snowball.setDeltaMovement(velocity);
+        flyingPotion.setDeltaMovement(velocity);
         var sheep = h.spawn(EntityType.SHEEP, 4, 2, 4);
         bottle.hit(sheep);
+        var direct = new Bottle();
+        direct.setItem(splash);
+        direct.hit(snowball);
+        h.assertTrue(!Freeze.active(snowball) && !Freeze.active(flyingPotion)
+                && snowball.getDeltaMovement().equals(velocity) && flyingPotion.getDeltaMovement().equals(velocity),
+                "splash stopped a projectile");
         h.assertTrue(sheep.hasEffect(FrozenEffect.FROZEN.get())
                 && sheep.getEffect(FrozenEffect.FROZEN.get()).getDuration() == 200, "splash");
         h.assertTrue(target.getEffect(FrozenEffect.FROZEN.get()).getDuration() == 60, "splash extended active timer");
@@ -195,8 +308,7 @@ public class FreezeTests {
         });
         h.runAtTickTime(121, () -> h.assertTrue(!Freeze.apply(chicken, 20, null), "protection short"));
         h.runAtTickTime(126, () -> {
-            level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
-            channel.finishAndReleaseAll();
+            removeTestPlayer(player);
             h.assertTrue(Freeze.protectionLeft(chicken) == 0, "tint outlasted protection");
             h.assertTrue(Freeze.apply(chicken, 20, null), "protection long");
             h.succeed();

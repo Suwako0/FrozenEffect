@@ -1,15 +1,21 @@
 package com.suwako.frozeneffect.mixin;
 
 import com.suwako.frozeneffect.*;
+import java.util.List;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
-import java.util.List;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -22,8 +28,9 @@ abstract class SplashMixin {
         var bottle = (ThrownPotion)(Object)this;
         for (var effect : PotionUtils.getMobEffects(bottle.getItem())) {
             if (effect.getEffect() != FrozenEffect.FROZEN.get()) continue;
-            if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            if (level instanceof ServerLevel server) {
                 var impact = hit.getLocation();
+                if (bottle.getItem().is(Items.SPLASH_POTION)) frozen$freezeSurface(server, bottle, impact);
                 server.sendParticles(FrozenEffect.BURST.get(), impact.x, impact.y + .12,
                         impact.z, 64, .065, .025, .065, 0);
             }
@@ -33,14 +40,31 @@ abstract class SplashMixin {
         level.levelEvent(event, pos, color);
     }
 
+    @Unique
+    private static void frozen$freezeSurface(ServerLevel level, ThrownPotion bottle, Vec3 impact) {
+        int radius = (int)ThrownPotion.SPLASH_RANGE;
+        BlockPos center = BlockPos.containing(impact);
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -2, -radius),
+                center.offset(radius, 1, radius))) {
+            double dx = pos.getX() + .5 - impact.x;
+            double dz = pos.getZ() + .5 - impact.z;
+            if (dx * dx + dz * dz > radius * radius || !level.hasChunkAt(pos)) continue;
+            if (level.getBlockState(pos).is(Blocks.WATER) && level.isEmptyBlock(pos.above())
+                    && bottle.mayInteract(level, pos)) {
+                level.setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState());
+            }
+        }
+    }
+
     @Inject(method = "applySplash", at = @At("HEAD"))
     private void frozen$splash(List<MobEffectInstance> effects, Entity hit, CallbackInfo ci) {
         ThrownPotion potion = (ThrownPotion)(Object)this;
         for (var effect : effects) {
             if (effect.getEffect() != FrozenEffect.FROZEN.get()) continue;
             int ticks = effect.isInfiniteDuration() ? Integer.MAX_VALUE : effect.getDuration();
-            if (hit != null) Freeze.apply(hit, ticks, potion.getOwner());
+            if (hit != null && !(Freeze.root(hit) instanceof Projectile)) Freeze.apply(hit, ticks, potion.getOwner());
             for (Entity target : potion.level().getEntities(potion, potion.getBoundingBox().inflate(4, 2, 4))) {
+                if (Freeze.root(target) instanceof Projectile) continue;
                 double distance = target.getBoundingBox().distanceToSqr(potion.position());
                 if (distance >= 16) continue;
                 int duration = (int)Math.round(ticks * (1 - Math.sqrt(distance) / 4));
