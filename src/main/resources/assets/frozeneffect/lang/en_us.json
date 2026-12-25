@@ -1,4 +1,7 @@
 {
+  "frozeneffect.configuration.ignoredEntities": "Entities immune to freezing",
+  "frozeneffect.configuration.ignoredEntities.tooltip": "Separate IDs with commas. Leave blank for none.",
+  "frozeneffect.configuration.ignoredEntities.invalid": "Invalid entity ID. Use namespace:name.",
   "effect.frozeneffect.frozen": "Frozen",
   "enchantment.frozeneffect.frozen": "Frostbind",
   "enchantment.frozeneffect.frost_protection": "Frost Protection",

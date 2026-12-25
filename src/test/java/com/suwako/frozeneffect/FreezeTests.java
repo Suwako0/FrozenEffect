@@ -22,6 +22,30 @@ import net.minecraftforge.gametest.*;
 @GameTestHolder("frozeneffect")
 @PrefixGameTestTemplate(false)
 public class FreezeTests {
+    @GameTest(templateNamespace="minecraft", template="igloo/top")
+    public static void ignoredEntities(GameTestHelper h) {
+        var original = FreezeConfig.IGNORED.get();
+        var dragon = EntityType.ENDER_DRAGON.create(h.getLevel());
+        var arrow = EntityType.ARROW.create(h.getLevel());
+        var chicken = EntityType.CHICKEN.create(h.getLevel());
+        try {
+            FreezeConfig.IGNORED.set(java.util.List.of("minecraft:ender_dragon", "minecraft:arrow"));
+            h.assertTrue(!Freeze.apply(dragon.getSubEntities()[0], 20, null), "ignored dragon part");
+            h.assertTrue(!dragon.addEffect(new net.minecraft.world.effect.MobEffectInstance(FrozenEffect.FROZEN.get(), 20))
+                    && !dragon.hasEffect(FrozenEffect.FROZEN.get()), "ignored boss accepted effect");
+            h.assertTrue(!Freeze.apply(arrow, 20, null), "ignored arrow");
+            h.assertTrue(Freeze.apply(chicken, 20, null), "unlisted chicken");
+            FreezeConfig.IGNORED.set(java.util.List.of("minecraft:chicken"));
+            Freeze.tick(chicken);
+            h.assertTrue(!Freeze.active(chicken) && !chicken.hasEffect(FrozenEffect.FROZEN.get())
+                    && Freeze.protectionLeft(chicken) == 0, "reconfigured chicken remained frozen");
+            h.assertTrue(Freeze.apply(dragon, 20, null), "removed immunity");
+        } finally {
+            FreezeConfig.IGNORED.set(original);
+        }
+        h.succeed();
+    }
+
     private static ServerPlayer testPlayer(GameTestHelper h, Vec3 pos) {
         // Forge's vanilla mock login has no Netty channel. Attach an in-memory connection
         // and insert the player directly so the real packet listener and player ticks run.
@@ -172,7 +196,7 @@ public class FreezeTests {
         mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(FrozenEffect.FROZEN.get(), 100));
         h.runAtTickTime(32, () -> h.assertTrue(!Freeze.active(mob) && Freeze.protectionLeft(mob) > 0,
                 "protected target did not thaw after 30 ticks"));
-        h.runAtTickTime(139, () -> {
+        h.runAtTickTime(148, () -> {
             h.assertTrue(Freeze.protectionLeft(mob) == 0, "cooldown based on unadjusted duration");
             h.succeed();
         });
@@ -180,8 +204,8 @@ public class FreezeTests {
 
     @GameTest(templateNamespace="minecraft", template="igloo/top", timeoutTicks=300)
     public static void lifecycle(GameTestHelper h) {
-        h.assertTrue(Freeze.protection(20) == 104 && Freeze.protection(100) == 120
-                && Freeze.protection(200) == 140 && Freeze.protection(21) == 105, "cooldown formula");
+        h.assertTrue(Freeze.protection(20) == 110 && Freeze.protection(100) == 150
+                && Freeze.protection(200) == 200 && Freeze.protection(21) == 111, "cooldown formula");
         var chicken = h.spawn(EntityType.CHICKEN, 3, 2, 3);
         var pos = chicken.position();
         h.assertTrue(Freeze.apply(chicken, 20, null), "initial");
@@ -306,8 +330,8 @@ public class FreezeTests {
             Freeze.join(new net.minecraftforge.event.entity.EntityJoinLevelEvent(reloaded, h.getLevel()));
             h.assertTrue(Freeze.protectionLeft(reloaded) == left, "lost protection on reload");
         });
-        h.runAtTickTime(121, () -> h.assertTrue(!Freeze.apply(chicken, 20, null), "protection short"));
-        h.runAtTickTime(126, () -> {
+        h.runAtTickTime(127, () -> h.assertTrue(!Freeze.apply(chicken, 20, null), "protection short"));
+        h.runAtTickTime(132, () -> {
             removeTestPlayer(player);
             h.assertTrue(Freeze.protectionLeft(chicken) == 0, "tint outlasted protection");
             h.assertTrue(Freeze.apply(chicken, 20, null), "protection long");
