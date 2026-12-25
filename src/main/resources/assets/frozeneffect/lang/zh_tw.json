@@ -1,4 +1,7 @@
 {
+  "frozeneffect.configuration.ignoredEntities": "免疫凍結的實體",
+  "frozeneffect.configuration.ignoredEntities.tooltip": "多個實體 ID 用逗號分隔，留空則不額外排除。",
+  "frozeneffect.configuration.ignoredEntities.invalid": "請輸入有效的實體 ID（命名空間:名稱）",
   "effect.frozeneffect.frozen": "凍結",
   "enchantment.frozeneffect.frozen": "凍結",
   "enchantment.frozeneffect.frost_protection": "冰凍保護",

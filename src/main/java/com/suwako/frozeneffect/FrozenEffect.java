@@ -63,6 +63,8 @@ public final class FrozenEffect {
     }
 
     public FrozenEffect() {
+        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+                net.minecraftforge.fml.config.ModConfig.Type.COMMON, FreezeConfig.SPEC);
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
         EFFECTS.register(bus);
         POTIONS.register(bus);
