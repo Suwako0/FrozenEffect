@@ -43,7 +43,7 @@ public final class Freeze {
     }
 
     private static boolean allowed(Entity e) {
-        return !(e instanceof ItemEntity) && e.isAlive() && !active(e)
+        return !(e instanceof ItemEntity) && e.isAlive() && !active(e) && !FreezeConfig.ignores(e.getType())
                 && e.getPersistentData().getLong(UNTIL) <= e.level().getGameTime()
                 && (!(e instanceof LivingEntity l) || !l.hasEffect(FROZEN));
     }
@@ -115,13 +115,8 @@ public final class Freeze {
     public static void join(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
         if (event.getLevel().isClientSide || !e.isAlive()) return;
-        if (e instanceof ItemEntity) {
-            // Release drops saved frozen by older versions without triggering a thaw burst.
-            var data = e.getPersistentData();
-            if (data.contains("frozeneffect.vx")) restoreVelocity(e);
-            data.remove(AGE);
-            data.remove(LEFT);
-            data.remove(UNTIL);
+        if (e instanceof ItemEntity || FreezeConfig.ignores(e.getType())) {
+            clearFreeze(e);
             return;
         }
         if (e instanceof LivingEntity l ? l.hasEffect(FROZEN) : e.getPersistentData().getInt(LEFT) > 0) {
@@ -130,6 +125,17 @@ public final class Freeze {
             long until = e.getPersistentData().getLong(UNTIL);
             ((FrozenFlag)e).frozen$state(until > e.level().getGameTime() ? until : 0L);
         }
+    }
+
+    // Unlock before removing the effect so its removal hook skips the burst and cooldown.
+    private static void clearFreeze(Entity e) {
+        ((FrozenFlag)e).frozen$state(0L);
+        if (e instanceof LivingEntity living && living.hasEffect(FROZEN)) living.removeEffect(FROZEN);
+        var data = e.getPersistentData();
+        if (data.contains("frozeneffect.vx")) restoreVelocity(e);
+        data.remove(AGE);
+        data.remove(LEFT);
+        data.remove(UNTIL);
     }
 
     public static void start(Entity e) {
@@ -152,8 +158,8 @@ public final class Freeze {
     }
 
     public static long protection(long ticks) {
-        // 100 ticks base + ceil(0.3 * freeze duration)
-        return 100L + Math.ceilDiv(ticks * 3L, 10L);
+        // 100 ticks base + ceil(0.5 * freeze duration)
+        return 100L + Math.ceilDiv(ticks, 2L);
     }
 
     public static void finish(Entity e) {
@@ -192,6 +198,10 @@ public final class Freeze {
     public static void before(EntityTickEvent.Pre event) {
         Entity e = event.getEntity();
         if (!((FrozenFlag)e).frozen$isLocked()) return;
+        if (!e.level().isClientSide && FreezeConfig.ignores(e.getType())) {
+            clearFreeze(e);
+            return;
+        }
         if (!e.isAlive() || (!e.level().isClientSide && e instanceof LivingEntity l && !l.hasEffect(FROZEN))) {
             finish(e);
             return;

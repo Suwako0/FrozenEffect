@@ -9,7 +9,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.*;
 import net.minecraft.world.item.alchemy.*;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
 import net.neoforged.neoforge.registries.*;
@@ -57,7 +59,8 @@ public final class FrozenEffect {
         return POTIONS.register(id, () -> new Potion("frozen", new MobEffectInstance(FROZEN, ticks, 0, false, true, true)));
     }
 
-    public FrozenEffect(IEventBus bus) {
+    public FrozenEffect(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.COMMON, FreezeConfig.SPEC);
         EFFECTS.register(bus);
         POTIONS.register(bus);
         PARTICLES.register(bus);

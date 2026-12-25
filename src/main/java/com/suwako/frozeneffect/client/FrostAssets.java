@@ -12,13 +12,23 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
 @EventBusSubscriber(modid = FrozenEffect.ID, value = Dist.CLIENT)
 public final class FrostAssets {
     private static final ModelResourceLocation DRINK = model("frozen");
     private static final ModelResourceLocation SPLASH = model("splash_frozen");
     private static final ModelResourceLocation LINGER = model("lingering_frozen");
+
+    @SubscribeEvent
+    public static void configScreen(FMLClientSetupEvent event) {
+        ModList.get().getModContainerById(FrozenEffect.ID).orElseThrow()
+                .registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    }
 
     private static ModelResourceLocation model(String path) {
         return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(FrozenEffect.ID, "item/" + path));

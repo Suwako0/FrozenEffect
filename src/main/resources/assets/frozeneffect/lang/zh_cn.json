@@ -1,4 +1,6 @@
 {
+  "frozeneffect.configuration.ignoredEntities": "免疫冻结的实体",
+  "frozeneffect.configuration.ignoredEntities.tooltip": "每项填写一个实体 ID，例如 minecraft:ender_dragon。留空则不额外屏蔽任何实体。",
   "effect.frozeneffect.frozen": "冻结",
   "enchantment.frozeneffect.frozen": "冻结",
   "enchantment.frozeneffect.frost_protection": "冰冻保护",
