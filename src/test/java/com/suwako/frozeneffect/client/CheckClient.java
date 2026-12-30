@@ -1,13 +1,28 @@
 package com.suwako.frozeneffect.client;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
 import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockModel;
 import net.minecraft.client.renderer.entity.EnderDragonRenderer;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
+import net.minecraft.client.resources.model.BlockModelRotation;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector2f;
+import org.joml.Vector3f;
 
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 import net.minecraftforge.api.distmarker.Dist;
@@ -36,6 +51,8 @@ public class CheckClient {
         System.out.println("Verified bottle models " + models);
         verifyThawTint();
         verifyRimeFade();
+        verifyMushrooms(event);
+        verifyAlphaMask();
         probe("chicken", ChickenModel.createBodyLayer(), .4f, .7f);
         probe("player", LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false),64,64), .6f, 1.8f);
         probe("dragon", EnderDragonRenderer.createBodyLayer(), 16f, 8f);
@@ -47,6 +64,103 @@ public class CheckClient {
             System.out.println("Verified mixins: " + name);
         }
     }
+
+    private static void verifyAlphaMask() {
+        var id = new ResourceLocation("textures/entity/cow/red_mooshroom.png");
+        var type = RenderType.entityCutoutNoCull(id);
+        if (!id.equals(TextureMask.texture(type)))
+            throw new AssertionError("missing standalone model texture");
+
+        try (var image = new NativeImage(4, 2, true)) {
+            image.setPixelRGBA(0, 0, 0x00ffffff);
+            image.setPixelRGBA(1, 0, 0x01000000);
+            image.setPixelRGBA(2, 0, 0x80ffffff);
+            image.setPixelRGBA(3, 0, 0xff000000);
+            var mask = new TextureMask(image);
+            int[] count = {0};
+            if (!mask.clip(1, 1, 0, 0, 8, (l, t, r, b) -> {
+                count[0]++;
+                if (l != 0 || t != .5f || r != .75f || b != 1) throw new AssertionError("mirrored cutout");
+            }) || count[0] != 1) throw new AssertionError("expected a single merged patch");
+            TextureMask.Patch none = (l, t, r, b) -> { throw new AssertionError("unexpected patch"); };
+            if (mask.clip(.25f, 0, 1, .5f, 8, none)) throw new AssertionError("split solid face");
+            if (!mask.clip(0, .5f, 1, 1, 8, none)) throw new AssertionError("coated empty face");
+            if (!mask.clip(0, 0, 1, 1, 0, none)) throw new AssertionError("exceeded vertex budget");
+        }
+        System.out.println("Verified standalone texture, mirrored UVs, alpha, empty and solid faces, patch limit");
+    }
+
+    private static void verifyMushrooms(GatherDataEvent event) throws Exception {
+        var resources = event.getExistingFileHelper();
+        BlockModel cross;
+        try (var reader = resources.getResource(new ResourceLocation("models/block/cross.json"), PackType.CLIENT_RESOURCES).openAsReader()) {
+            cross = BlockModel.fromStream(reader);
+        }
+        for (String name : new String[]{"red_mushroom", "brown_mushroom"}) {
+            var id = new ResourceLocation("textures/block/" + name + ".png");
+            try (var stream = resources.getResource(id, PackType.CLIENT_RESOURCES).open();
+                 var contents = new SpriteContents(id, new FrameSize(16, 16), NativeImage.read(stream), AnimationMetadataSection.EMPTY)) {
+                var sprite = new TextureAtlasSprite(InventoryMenu.BLOCK_ATLAS, contents, 1024, 512, 400, 80) {};
+                int faces = 0;
+                for (var element : cross.getElements()) {
+                    for (var face : element.faces.entrySet()) {
+                        var quad = BlockModel.bakeFace(element, face.getValue(), sprite, face.getKey(), BlockModelRotation.X0_Y0, id);
+                        verifyCutout(quad);
+                        faces++;
+                    }
+                }
+                if (faces != 4) throw new AssertionError("expected two double-sided planes");
+                System.out.println("Verified all four faces of " + name);
+            }
+        }
+        IceMesh.reload();
+    }
+
+    private static void verifyCutout(BakedQuad quad) {
+        var mesh = new IceMesh(1, 1, false, null);
+        var pose = new PoseStack().last();
+        var input = mesh.batch(null, new Matrix4f(), new Matrix3f(), true);
+        input.putBulkData(pose, quad, 1, 1, 1, 0, 0);
+        mesh.buildShell(42L);
+
+        // Project the generated corners back onto the original face, including atlas UV shrink.
+        var sprite = quad.getSprite();
+        var pixels = new ArrayList<Vector2f>();
+        var data = quad.getVertices();
+        Vector3f a = position(data, 0), ab = position(data, 8).sub(a), ad = position(data, 24).sub(a);
+        Vector2f start = uv(data, 0), along = uv(data, 8).sub(start), down = uv(data, 24).sub(start);
+        var sink = mesh.batch(null, new Matrix4f(), new Matrix3f(), false);
+        mesh.drawShell(pose, new VertexConsumerWrapper(sink) {
+            @Override public VertexConsumer vertex(double x, double y, double z) {
+                var delta = new Vector3f((float)x, (float)y, (float)z).sub(a);
+                float s = delta.dot(ab) / ab.lengthSquared(), t = delta.dot(ad) / ad.lengthSquared();
+                var uv = new Vector2f(start).fma(s, along).fma(t, down);
+                pixels.add(new Vector2f(sprite.getUOffset(uv.x), sprite.getVOffset(uv.y)));
+                return this;
+            }
+        }, 0);
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            int hits = 0;
+            for (int i = 0; i < pixels.size(); i += 4) {
+                var p = pixels.get(i);
+                var q = pixels.get(i+2);
+                if (x+.5f > Math.min(p.x, q.x) && x+.5f < Math.max(p.x, q.x)
+                        && y+.5f > Math.min(p.y, q.y) && y+.5f < Math.max(p.y, q.y)) hits++;
+            }
+            if (hits != (sprite.contents().isTransparent(0, x, y) ? 0 : 1))
+                throw new AssertionError(sprite + " at " + x + "," + y + " ice layers: " + hits);
+        }
+    }
+
+    private static Vector3f position(int[] vertices, int index) {
+        return new Vector3f(Float.intBitsToFloat(vertices[index]), Float.intBitsToFloat(vertices[index+1]),
+                Float.intBitsToFloat(vertices[index+2]));
+    }
+
+    private static Vector2f uv(int[] vertices, int index) {
+        return new Vector2f(Float.intBitsToFloat(vertices[index+4]), Float.intBitsToFloat(vertices[index+5]));
+    }
+
     private static void verifyRimeFade() {
         var fade = new FrostClient.RimeFade();
         fade.tick(true);

@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -27,6 +28,11 @@ public final class FrostAssets {
         event.register(DRINK);
         event.register(SPLASH);
         event.register(LINGER);
+    }
+
+    @SubscribeEvent
+    public static void reloadIce(TextureStitchEvent.Post event) {
+        if (event.getAtlas().location().equals(TextureAtlas.LOCATION_BLOCKS)) IceMesh.reload();
     }
 
     public static ResourceLocation bottle(ItemStack stack) {
