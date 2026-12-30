@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.neoforged.api.distmarker.Dist;
@@ -39,6 +40,11 @@ public final class FrostAssets {
         event.register(DRINK);
         event.register(SPLASH);
         event.register(LINGER);
+    }
+
+    @SubscribeEvent
+    public static void reloadIce(TextureAtlasStitchedEvent event) {
+        if (event.getAtlas().location().equals(InventoryMenu.BLOCK_ATLAS)) IceMesh.reload();
     }
 
     public static ModelResourceLocation bottle(ItemStack stack) {
